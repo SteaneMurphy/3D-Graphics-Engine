@@ -85,4 +85,12 @@
     </None>
   </ItemGroup>
 
+  <!--
+    Linux only (e.g. WSL): AssimpNet 4.1.0 calls dlopen("libdl.so"), but glibc 2.34+ only ships libdl.so.2.
+    Create a libdl.so link in the output folder so Assimp can load. Has no effect on Windows builds.
+  -->
+  <Target Name="LinkLibdlForAssimp" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <Exec Command="ln -sf /lib/x86_64-linux-gnu/libdl.so.2 &quot;$(OutDir)libdl.so&quot;" />
+  </Target>
+
 </Project>
