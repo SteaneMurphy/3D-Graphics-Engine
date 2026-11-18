@@ -5,97 +5,94 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace GPR202_Assessment3
+public class Camera
 {
-    public class Camera
+    public Vector3 Position;
+    private Vector3 front = -Vector3.UnitZ;
+    public Vector3 Front => front;
+    public Vector3 Direction => (Position + Front);
+    private Vector3 up = Vector3.UnitY;
+    public Vector3 Up => up;
+    private Vector3 right = Vector3.UnitX;
+    public Vector3 Right => right;
+
+    private int _fov = 65;
+    private float _pitch;
+    public float Pitch
     {
-        public Vector3 Position;
-        private Vector3 front = -Vector3.UnitZ;
-        public Vector3 Front => front;
-        public Vector3 Direction => (Position + Front);
-        private Vector3 up = Vector3.UnitY;
-        public Vector3 Up => up;
-        private Vector3 right = Vector3.UnitX;
-        public Vector3 Right => right;
-
-        private int _fov = 65;
-        private float _pitch;
-        public float Pitch
+        get => _pitch;
+        set
         {
-            get => _pitch;
-            set
+            if (value > 89.0f)
             {
-                if (value > 89.0f)
-                {
-                    _pitch = 89.0f;
-                }
-                else if (value <= -89.0f)
-                {
-                    _pitch = -89.0f;
-                }
-                else
-                {
-                    _pitch = value;
-                }
-                UpdateVertices();
+                _pitch = 89.0f;
+            }
+            else if (value <= -89.0f)
+            {
+                _pitch = -89.0f;
+            }
+            else
+            {
+                _pitch = value;
+            }
+            UpdateVertices();
+        }
+    }
+    private float yaw;
+    public float Yaw
+    {
+        get => yaw;
+        set
+        {
+            yaw = value;
+            UpdateVertices();
+        }
+    }
+
+    public float Speed = 45;
+    public float Sensitivity = 1f;
+
+    private float fov = 90;
+    public float Fov
+    {
+        get => fov;
+        set
+        {
+            if (value >= 45)
+            {
+                fov = 45;
+            }
+            else if (value <= 1.0f)
+            {
+                fov = 1.0f;
+            }
+            else
+            {
+                fov = value;
             }
         }
-        private float yaw;
-        public float Yaw
-        {
-            get => yaw;
-            set
-            {
-                yaw = value;
-                UpdateVertices();
-            }
-        }
+    }
+    public float AspectRatio { get; set; }
 
-        public float Speed = 45;
-        public float Sensitivity = 1f;
+    public Camera(Vector3 position, float viewportW, float viewportH)
+    {
+        Position = position;
+        AspectRatio = viewportW / viewportH;
+    }
 
-        private float fov = 90;
-        public float Fov
-        {
-            get => fov;
-            set
-            {
-                if (value >= 45)
-                {
-                    fov = 45;
-                }
-                else if (value <= 1.0f)
-                {
-                    fov = 1.0f;
-                }
-                else
-                {
-                    fov = value;
-                }
-            }
-        }
-        public float AspectRatio { get; set; }
+    public Matrix4 GetViewMatrix() =>
+        Matrix4.LookAt(Position, Position + Front, Up);
+    public Matrix4 GetProjectionMatrix() =>
+        Matrix4.CreatePerspectiveFieldOfView((float)MathHelper.DegreesToRadians(_fov), AspectRatio, 0.1f, 2000);
 
-        public Camera(Vector3 position, float viewportW, float viewportH)
-        {
-            Position = position;
-            AspectRatio = viewportW / viewportH;
-        }
+    private void UpdateVertices()
+    {
+        front.X = (float)Math.Cos(MathHelper.DegreesToRadians(Pitch)) * (float)Math.Cos(MathHelper.DegreesToRadians(Yaw));
+        front.Y = (float)Math.Sin(MathHelper.DegreesToRadians(Pitch));
+        front.Z = (float)Math.Cos(MathHelper.DegreesToRadians(Pitch)) * (float)Math.Sin(MathHelper.DegreesToRadians(Yaw));
+        front = Vector3.Normalize(front);
 
-        public Matrix4 GetViewMatrix() =>
-            Matrix4.LookAt(Position, Position + Front, Up);
-        public Matrix4 GetProjectionMatrix() =>
-            Matrix4.CreatePerspectiveFieldOfView((float)MathHelper.DegreesToRadians(_fov), AspectRatio, 0.1f, 2000);
-
-        private void UpdateVertices()
-        {
-            front.X = (float)Math.Cos(MathHelper.DegreesToRadians(Pitch)) * (float)Math.Cos(MathHelper.DegreesToRadians(Yaw));
-            front.Y = (float)Math.Sin(MathHelper.DegreesToRadians(Pitch));
-            front.Z = (float)Math.Cos(MathHelper.DegreesToRadians(Pitch)) * (float)Math.Sin(MathHelper.DegreesToRadians(Yaw));
-            front = Vector3.Normalize(front);
-
-            right = Vector3.Normalize(Vector3.Cross(Front, Vector3.UnitY));
-            up = Vector3.Normalize(Vector3.Cross(Right, Front));
-        }
+        right = Vector3.Normalize(Vector3.Cross(Front, Vector3.UnitY));
+        up = Vector3.Normalize(Vector3.Cross(Right, Front));
     }
 }

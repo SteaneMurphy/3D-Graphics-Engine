@@ -1,5 +1,4 @@
-﻿using GPR202_Assessment3;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,76 +6,93 @@ using System.Threading.Tasks;
 using OpenTK.Mathematics;
 using System.Diagnostics;
 
-namespace GPR_Command
+public class BalloonState
 {
-    public class BalloonState
+    private const float DEFAULT_SCALE = 2.0f;
+    private const float ROTATE_SPEED = 60.0f;           // degrees per second while idle
+    private const float COLLECT_SPIN_SPEED = 3600.0f;   // degrees per second during the collect animation
+
+    public static Random random = new Random();
+
+    public ObjectNode node = null!;                     // this balloon's copy in the scene, created in Spawn
+    public bool collected;
+    public float animate;
+
+    /*
+        Position, rotation and scale live on the scene node, so changing them here moves
+        what gets drawn directly - no copying across each frame. Rotation is in degrees.
+        Only valid after Spawn, because that is where the node is created.
+    */
+    public Vector3 position
     {
-        private const float DEFAULT_SCALE = 2.0f;
-        private const float ROTATE_SPEED = 1.0f;
+        get => node.position;
+        set => node.position = value;
+    }
 
-        public static Random random = new Random();
+    public Vector3 rotation
+    {
+        get => node.rotation;
+        set => node.rotation = value;
+    }
 
-        public Vector3 position;
-        public Vector3 rotation;
-        public bool collected;
-        public float animate;
-        public float scale;
+    public float scale                                  // uniform scale, stored on the node as a Vector3
+    {
+        get => node.scale.X;
+        set => node.scale = new Vector3(value);
+    }
 
-        
+    public BalloonState()
+    {
+        collected = false;
+        animate = 0f;
+    }
 
-        public BalloonState()
+    // Pick a random position in the game world, add a copy of the balloon model to the scene there, and reset the state.
+    public void Spawn(SceneManager scene, ObjectNode model)
+    {
+        int position_x = random.Next(0, (int)Terrain.width);
+        int position_z = random.Next(0, (int)Terrain.length);
+        float balloon_h = random.Next(15, 65);
+
+        Vector3 worldPos = Terrain.WorldPositionFromHeightMap(position_x, position_z) + new Vector3(0f, balloon_h, 0f);
+        node = scene.AddObjectToScene(model, worldPos);
+
+        rotation = new Vector3(0f, random.Next(0, 360), 0f);
+        scale = DEFAULT_SCALE;
+        collected = false;
+        animate = 0f;
+    }
+
+    public bool Update(Vector3 playerpos, float deltaT)
+    {
+        if (collected == false)
         {
-            position = Vector3.Zero;
-            collected = false;
-            animate = 0f;
-            scale = DEFAULT_SCALE;
-        }
+            rotation += new Vector3(0f, deltaT * ROTATE_SPEED, 0f);
 
-        // Reset Balloon State and assign a random position in the game world.
-        public void Spawn()
-        {
-            int position_x = random.Next(0, (int)Terrain.width);
-            int position_z = random.Next(0, (int)Terrain.length);
-            float balloon_h = random.Next(15, 65);
-
-            position = Terrain.WorldPositionFromHeightMap(position_x, position_z) + new Vector3(0f, balloon_h, 0f);
-            rotation = new Vector3(0f, random.Next(0, 359), 0f);
-            collected = false;
-            animate = 0f;
-            scale = DEFAULT_SCALE;
-        }
-
-        public bool Update(Vector3 playerpos, float deltaT)
-        {
-            if (collected == false)
+            // Test distance between this balloon and plane. If lower than collect threshold, trigger collection.
+            if (Vector3.Distance(position + new Vector3(0f, 5.0f, 0f), playerpos) < 15.0f)
             {
-                rotation += new Vector3(0f, deltaT * ROTATE_SPEED, 0f);
-
-                // Test distance between this balloon and plane. If lower than collect threshold, trigger collection.
-                if (Vector3.Distance(position + new Vector3(0f, 5.0f, 0f), playerpos) < 15.0f)
-                {
-                    collected = true;
-                    animate = 0.0001f;
-                }
+                collected = true;
+                animate = 0.0001f;
             }
-            else
-            {
-                if (animate > 0f && animate < 1f)
-                {
-                    animate += (deltaT * 4);
-                    animate = MathHelper.Clamp(animate, 0f, 1f);
-                    scale = MathHelper.Clamp(2f - (animate * 2), 0f, 2f);
-                    position += new Vector3(0f, (deltaT * 64), 0f);
-                    rotation += new Vector3((deltaT * 64), 0, (deltaT * 64));
-                    if (animate == 1f)
-                    {
-                        // Return true to destroy balloon.
-                        return true;
-                    }
-                    
-                }
-            }
-            return false;
         }
+        else
+        {
+            if (animate > 0f && animate < 1f)
+            {
+                animate += (deltaT * 4);
+                animate = MathHelper.Clamp(animate, 0f, 1f);
+                scale = MathHelper.Clamp(2f - (animate * 2), 0f, 2f);
+                position += new Vector3(0f, (deltaT * 64), 0f);
+                rotation += new Vector3(deltaT * COLLECT_SPIN_SPEED, 0f, deltaT * COLLECT_SPIN_SPEED);
+                if (animate == 1f)
+                {
+                    // Return true to destroy balloon.
+                    return true;
+                }
+                
+            }
+        }
+        return false;
     }
 }

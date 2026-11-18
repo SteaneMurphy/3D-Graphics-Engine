@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>GPR_Command</RootNamespace>
+    <RootNamespace></RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -17,6 +17,13 @@
   <ItemGroup>
     <Folder Include="Resource\Model\" />
     <Folder Include="Resource\Skybox\" />
+  </ItemGroup>
+
+  <!-- Copy every shader to the output folder so the exe can load them at runtime -->
+  <ItemGroup>
+    <None Update="Resource\Shaders\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
