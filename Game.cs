@@ -28,6 +28,8 @@ public class Game : GameWindow
     string fragShaderPath = "Resource/Shaders/shader.frag";
     string skyboxVertShaderPath = "Resource/Shaders/skybox.vert";
     string skyboxFragShaderPath = "Resource/Shaders/skybox.frag";
+    string terrainVertShaderPath = "Resource/Shaders/terrain.vert";
+    string terrainFragShaderPath = "Resource/Shaders/shader.frag";                  // terrain shares the standard fragment shader (lighting + texture)
     string[] skyboxPaths =                                          // cubemap faces in OpenGL order: +X, -X, +Y, -Y, +Z, -Z
     {
         "Resource/Skybox/right.jpg",
@@ -58,8 +60,17 @@ public class Game : GameWindow
     Skybox skybox;
     Terrain terrain;
     Plane plane;
+    SpecialEffects specialEffects = new SpecialEffects();
+    Random random;
 
+    // game settings
     public const int balloons_total = 8;
+    public const int farmBuildingsTotal = 50;
+    string[] farmBuildingNames =                                    
+    {
+        "Barn", "BigBarn", "ChickenCoop", "Fence", "Fence2", "OpenBarn", "Silo",
+        "Silo_House", "SmallBarn", "TowerWindmill", "WaterTower", "Well", "Windmill"
+    };
     public int balloons_left = balloons_total;
     public List<BalloonState> m_balloons;
 
@@ -70,6 +81,9 @@ public class Game : GameWindow
 
     protected override void OnLoad()
     {
+        // random seed
+        random = new Random();
+
         // OpenGL Setup
         GL.Enable(EnableCap.DepthTest);
         GL.ClearColor(new Color4(0.3f, 0.4f, 0.5f, 1f));
@@ -84,8 +98,9 @@ public class Game : GameWindow
         camera = new Camera(Vector3.UnitZ * 3, (float)viewport[2], (float)viewport[3]);
         skybox = new Skybox(skyboxPaths, skyboxVertShaderPath, skyboxFragShaderPath);
         plane = new Plane();
-        terrain = new Terrain();
+        terrain = new Terrain(terrainVertShaderPath, terrainFragShaderPath);
         sceneManager = new SceneManager();
+        specialEffects = new SpecialEffects();
 
         // meshes
         meshes = new List<Mesh>();
@@ -150,6 +165,22 @@ public class Game : GameWindow
         _current.SetVector3("lightDir", new Vector3(-0.3f, -1.0f, -0.5f));
         _current.SetVector3("viewPos", eyePos);
 
+        // fog
+        _current.SetInt("fogMode", specialEffects.fogMode);
+        _current.SetVector3("fogColour", specialEffects.fogColour);
+        _current.SetFloat("fogDensity", specialEffects.fogDensity);
+        _current.SetFloat("fogStart", specialEffects.fogStart);
+        _current.SetFloat("fogEnd", specialEffects.fogEnd);
+
+        if (specialEffects.fogMode != 0)
+        {
+            camera.SetCameraDepthDistance(specialEffects.fogEnd - 500f);
+        }
+        else
+        {
+            camera.SetCameraDepthDistance(2000f);
+        }
+
         _current.SetMatrix4("view", view);
         _current.SetMatrix4("projection", proj);
         sceneManager.RenderSceneObjects(textures, _current, Matrix4.Identity);
@@ -161,7 +192,7 @@ public class Game : GameWindow
         plane.position -= Vector3.Normalize(plane.Right) * plane.FlySpeed * (float)args.Time;
 
         // Draw Landscape
-        terrain.Draw(view, proj);
+        terrain.Draw(view, proj, new Vector3(-0.3f, -1.0f, -0.5f), eyePos, specialEffects);
 
         // Skybox last: it only fills pixels nothing else has drawn to (depth test Lequal at the far plane)
         skybox.DrawSkyBox(view, proj);
@@ -205,7 +236,11 @@ public class Game : GameWindow
                 }
             }
         }
-        
+
+        if (KeyboardState.IsKeyPressed(Keys.F))                                             
+        {
+            specialEffects.ChangeFogEffect();
+        }
     }
 
     protected override void OnResize(ResizeEventArgs e)
@@ -224,6 +259,7 @@ public class Game : GameWindow
         base.OnUnload();
 
         _standard.DeleteShader();
+        terrain.Cleanup();
 
         foreach (Texture texture in textures.Values)
         {
@@ -249,7 +285,27 @@ public class Game : GameWindow
             m_balloons.Add(newballoon);
         }
 
-        plane.Spawn(sceneManager, models["plane"], Vector3.Zero);
+        plane.Spawn(sceneManager, models["plane"], new Vector3(Terrain.width / 2f, 0f, Terrain.length / 2f));      // centre of the map (it spans 0..2048 on x/z)
+
+        // farm buildings
+        List<ObjectNode> farmBuildings = new List<ObjectNode>();
+
+        foreach (ObjectNode objectNode in models.Values)
+        {
+            if (farmBuildingNames.Contains(objectNode.name))
+            {
+                farmBuildings.Add(objectNode);
+            }
+        }
+
+        for (int i = 0; i < farmBuildingsTotal; i++)
+        {
+            int x = Random.Shared.Next(0, (int)Terrain.width);                                  // random heightmap pixel
+            int z = Random.Shared.Next(0, (int)Terrain.length);
+            Vector3 groundPos = new Vector3(x, Terrain.GetHeightMapAt(x, z), z);                     
+
+            sceneManager.AddObjectToScene(farmBuildings[Random.Shared.Next(0, farmBuildings.Count)], groundPos);
+        }
     }
 
     private bool firstMove = true;

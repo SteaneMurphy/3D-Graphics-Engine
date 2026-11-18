@@ -16,6 +16,8 @@ public class Camera
     private Vector3 right = Vector3.UnitX;
     public Vector3 Right => right;
 
+    public float cameraDepthDistance = 2000;
+
     private int _fov = 65;
     private float _pitch;
     public float Pitch
@@ -83,7 +85,7 @@ public class Camera
     public Matrix4 GetViewMatrix() =>
         Matrix4.LookAt(Position, Position + Front, Up);
     public Matrix4 GetProjectionMatrix() =>
-        Matrix4.CreatePerspectiveFieldOfView((float)MathHelper.DegreesToRadians(_fov), AspectRatio, 0.1f, 2000);
+        Matrix4.CreatePerspectiveFieldOfView((float)MathHelper.DegreesToRadians(_fov), AspectRatio, 0.1f, cameraDepthDistance);
 
     private void UpdateVertices()
     {
@@ -94,5 +96,10 @@ public class Camera
 
         right = Vector3.Normalize(Vector3.Cross(Front, Vector3.UnitY));
         up = Vector3.Normalize(Vector3.Cross(Right, Front));
+    }
+
+    public void SetCameraDepthDistance(float value)
+    {
+        cameraDepthDistance = value;
     }
 }

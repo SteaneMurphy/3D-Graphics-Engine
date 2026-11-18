@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using Assimp;
 using OpenTK;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
@@ -12,200 +11,76 @@ using StbImageSharp;
 
 public class Terrain : GameObject
 {
+    ShaderPipeline shader;
     public static readonly uint width = 2048;
     public static readonly uint length = 2048;
     public static float OffsetY = -600;
-    private static float[,] heightmap;
+    private static float[] heights = null!;
+    private static float heightScale = 1020f;
+    private int heightmapTextureInstance;
 
-    private List<float> vertexdata;
-    List<uint> indices;
-        
-    private int heightmapHandle;
-    private int terrainShaderProgram;
-    string vertexShaderCode =
-        @"
-            #version 330 core
+    private int gridResolution = 512;               // vertices per side of the flat grid. The heightmap is 2048, so one vertex every 4 units
+    private int indexCount;                         // how many indices Draw needs to draw
 
-            layout (location  =0) in vec3 aPosition;
-            layout(location = 1) in vec2 aTexCoord;
-
-            uniform mat4 model;
-            uniform mat4 view;
-            uniform mat4 projection;
-
-            out vec2 texCoord;
-
-            void main()
-            {
-                texCoord = aTexCoord;
-
-                gl_Position = vec4(aPosition, 1.0f) * model * view * projection;
-                
-            }";
-
-    string fragShaderCode =
-    @"
-            #version 330 core
-
-            in vec2 texCoord;
-
-            out vec4 pixelColor;
-
-            uniform sampler2D texture0;
-
-            void main()
-            {
-                vec4 texColor = texture(texture0, texCoord);
-                pixelColor = texColor;
-            }
-        ";
-
-    public Terrain()
+    public Terrain(string vertShaderPath, string fragShaderPath)
     {
-        heightmap = new float[width, length];
+        shader = new ShaderPipeline(vertShaderPath, fragShaderPath);
+        shader.BuildShaders();
+
         ImportHeightMap();
-        Setup();
-
+        BuildGrid();
     }
 
-    public void Draw(Matrix4 view, Matrix4 proj)
-    {
-        scale = 1f;
-        position = new Vector3(0f, OffsetY, 0f);
-        model = Matrix4.Identity * Matrix4.CreateScale(scale) * Matrix4.CreateRotationX(rotation.X) * Matrix4.CreateRotationY(rotation.Y) * Matrix4.CreateTranslation(position);
-
-        GL.UseProgram(terrainShaderProgram);
-        var loc0 = GL.GetUniformLocation(terrainShaderProgram, "model");
-        GL.UniformMatrix4(loc0, true, ref model);
-        var loc1 = GL.GetUniformLocation(terrainShaderProgram, "view");
-        GL.UniformMatrix4(loc1, true, ref view);
-        var loc2 = GL.GetUniformLocation(terrainShaderProgram, "projection");
-        GL.UniformMatrix4(loc2, true, ref proj);
-        
-
-        GL.BindVertexArray(vao);
-        GL.BindBuffer(BufferTarget.ElementArrayBuffer, ebo);
-        GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
-
-        GL.ActiveTexture(TextureUnit.Texture0);
-        GL.BindTexture(TextureTarget.Texture2D, textureHandle);
-
-        GL.DrawElements(OpenTK.Graphics.OpenGL4.PrimitiveType.Triangles, indices.Count, DrawElementsType.UnsignedInt, 0);
-    }
+    // World-space ground height at heightmap pixel (x, z): includes OffsetY, so it matches where the terrain is drawn.
     public static float GetHeightMapAt(int x, int z)
     {
-        return heightmap[x, z];
-    }
-
-    /// <summary>
-    /// Returns a Vector3 for the surface position of the heightmap sampled at coordinates x, z 
-    /// Do not use before Heightmap has been imported.
-    /// </summary>
-    /// <param name="x"></param>
-    /// <param name="z"></param>
-    /// <returns></returns>
-    public static Vector3 WorldPositionFromHeightMap(int x, int z)
-    {
-        return new Vector3(x - ((int)width / 2), OffsetY + GetHeightMapAt(x, z), z - ((int)length / 2));
+        return heights[x + z * (int)width] * heightScale + OffsetY;
     }
 
     private void ImportHeightMap()
     {
-        // Load Heightmap from Texture
-        heightmapHandle = GL.GenTexture();
-        GL.BindTexture(TextureTarget.Texture2D, heightmapHandle);
+        StbImage.stbi_set_flip_vertically_on_load(0);                                      // same as diffuse.png below, so the ground texture lines up with the hills
 
+        // Load Heightmap from Texture
         string hm_fullpath = "Resource/Terrain/heightmap.png";
         if (!File.Exists(hm_fullpath))
         {
             throw new FileNotFoundException("Texture not found at '" + hm_fullpath + "'");
         }
 
-        vertexdata = new List<float>();
         using (var stream = File.OpenRead(hm_fullpath))
         {
             ImageResult image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
             //GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba, image.Width, image.Height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, image.Data);
 
             // Store Heightmap values (0 - 255)
-            for (uint x = 0; x < width; x++)
+            heights = new float[width * length];
+            for (int z = 0; z < length; z++)
             {
-                for (uint z = 0; z < length; z++)
+                for (int x = 0; x < width; x++)
                 {
-                    byte texel = (image.Data[(x + width * z) * 4]);
-                    float r = image.Data[(x + width * z) * 4] + 0;
-                    float g = image.Data[(x + width * z) * 4] + 1;
-                    float b = image.Data[(x + width * z) * 4] + 2;
-                    float h = ((r + g + b) / 3) * 4f;
-                    heightmap[x, z] = h;
-                }
-            }
+                    int i = x + z * (int)width;
+                    int p = i * 4;
 
-            // Calculate vertex position for Terrain
-            for (uint x = 0; x < width; x++)
-            {
-                for (uint z = 0; z < length; z++)
-                {
-                    float h = heightmap[x, z];
+                    float r = image.Data[p + 0];
+                    float g = image.Data[p + 1];
+                    float b = image.Data[p + 2];
 
-                    // Smooth heightmap value with neighbours (expensive)
-                    int smooth = 4;
-                    if (x > smooth && x < width - 1 - smooth && z > smooth && z < length - 1 - smooth)
-                    {
-                        float sum = 0;
-                        float e = 0;
-                        for (int i = -smooth; i < smooth; i++)
-                        {
-                            for (int j = -smooth; j < smooth; j++)
-                            {
-                                sum += heightmap[x + i, z + j];
-                                e++;
-                            }
-                        }
-                        h = sum / e;
-                    }
-
-                    // position coordinates
-                    float TILE = 1.0f;
-                    float xpos = (-width / 2.0f) + x;
-                    float zpos = (-length / 2.0f) + z;
-
-                    vertexdata.Add(xpos * TILE);       // v.x
-                    vertexdata.Add(h);                 // v.y
-                    vertexdata.Add(zpos * TILE);       // v.z
-
-                    // uv coordinates
-                    vertexdata.Add((1.0f / 2048f) * x);
-                    vertexdata.Add((1.0f / 2048f) * z);
-                }
-            }
-
-            // index generation
-            indices = new List<uint>();
-            for (uint i = 0; i < (width - 1); i++)      // for each row a.k.a. each strip
-            {
-                for (uint j = 0; j < (length - 1); j++)      // for each column
-                {
-                    indices.Add((j * width) + i);
-                    indices.Add((j * width) + i + 1);
-                    indices.Add(((j+1) * width) + i + 1);
-
-                    indices.Add(((j + 1) * width) + i + 1);
-                    indices.Add(((j + 1) * width) + i);
-                    indices.Add((j * width) + i);
+                    heights[i] = (r + g + b) / 3f / 255f;
                 }
             }
         }
 
-        //GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
-        /*GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMinFilter.Linear);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.Repeat);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.Repeat);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapR, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.Repeat);*/
+        heightmapTextureInstance = GL.GenTexture();
+        GL.BindTexture(TextureTarget.Texture2D, heightmapTextureInstance);
 
-        GL.BindTexture(TextureTarget.Texture2D, 0);
-        GL.DeleteTexture(heightmapHandle);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R32f, (int)width, (int)length, 0, PixelFormat.Red, PixelType.Float, heights);
+        //GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMinFilter.Linear);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.ClampToEdge);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.ClampToEdge);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapR, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.ClampToEdge);
 
         // Load Texture for ground surface
         textureHandle = GL.GenTexture();
@@ -232,59 +107,105 @@ public class Terrain : GameObject
 
     }
 
-    private void Setup()
+    /*
+        Builds a flat grid of (x, z) points covering the map (0..width), plus 2 triangles per
+        grid square, and uploads it. There's no height in the vertices: terrain.vert reads it
+        from the heightmap texture.
+    */
+    private void BuildGrid()
     {
-        // OpenGL Objects
-        vbo = GL.GenBuffer();
+        float spacing = (float)width / (gridResolution - 1);                               // gap between vertices so the grid spans 0..2048
+
+        // vertices: (x, z) only
+        float[] vertices = new float[gridResolution * gridResolution * 2];
+        int v = 0;
+        for (int z = 0; z < gridResolution; z++)
+        {
+            for (int x = 0; x < gridResolution; x++)
+            {
+                vertices[v++] = x * spacing;
+                vertices[v++] = z * spacing;
+            }
+        }
+
+        // indices: each grid square = 2 triangles
+        List<uint> gridIndices = new List<uint>();
+        for (int z = 0; z < gridResolution - 1; z++)
+        {
+            for (int x = 0; x < gridResolution - 1; x++)
+            {
+                uint topLeft = (uint)(x + z * gridResolution);
+                uint topRight = topLeft + 1;
+                uint bottomLeft = topLeft + (uint)gridResolution;                          // same x, next row
+                uint bottomRight = bottomLeft + 1;
+
+                gridIndices.AddRange([topLeft, bottomLeft, topRight, topRight, bottomLeft, bottomRight]);
+            }
+        }
+        indexCount = gridIndices.Count;
+
+        // upload: same as Mesh, but 2 floats per vertex instead of 8
         vao = GL.GenVertexArray();
+        vbo = GL.GenBuffer();
+        ebo = GL.GenBuffer();
+
         GL.BindVertexArray(vao);
         GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
-
-        float[] _vbo = vertexdata.ToArray();
-
-        GL.BufferData(BufferTarget.ArrayBuffer, sizeof(float) * _vbo.Length, _vbo, BufferUsageHint.StaticDraw);
-        GL.EnableVertexAttribArray(0);
-        GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 5 * sizeof(float), 0);
-        GL.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, 5 * sizeof(float), 3 * sizeof(float));
-        GL.EnableVertexAttribArray(1);
-        
-        ebo = GL.GenBuffer();
-        uint[] _ebo = indices.ToArray();
+        GL.BufferData(BufferTarget.ArrayBuffer, vertices.Length * sizeof(float), vertices, BufferUsageHint.StaticDraw);
         GL.BindBuffer(BufferTarget.ElementArrayBuffer, ebo);
-        GL.BufferData(BufferTarget.ElementArrayBuffer, _ebo.Length * sizeof(uint), _ebo, BufferUsageHint.StaticDraw);
+        GL.BufferData(BufferTarget.ElementArrayBuffer, indexCount * sizeof(uint), gridIndices.ToArray(), BufferUsageHint.StaticDraw);
 
-        // Vertex and Fragment Shaders
-        int vertexShaderObject = GL.CreateShader(ShaderType.VertexShader);
-        GL.ShaderSource(vertexShaderObject, vertexShaderCode);
-        GL.CompileShader(vertexShaderObject);
+        GL.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);    // location 0 = vec2 aXZ in terrain.vert
+        GL.EnableVertexAttribArray(0);
 
-        string vertexShaderInfo = GL.GetShaderInfoLog(vertexShaderObject);
-        if (vertexShaderInfo != string.Empty)
-        {
-            Console.WriteLine("TERRAIN VERT: " + vertexShaderInfo);
-        }
+        GL.BindVertexArray(0);
+    }
 
-        int fragmentShaderObject = GL.CreateShader(ShaderType.FragmentShader);
-        GL.ShaderSource(fragmentShaderObject, fragShaderCode);
-        GL.CompileShader(fragmentShaderObject);
+    /*
+        Draws the terrain with its own shader (terrain.vert + shader.frag), like Skybox.DrawSkyBox.
+        Ground colour on texture unit 0 (shader.frag's "tex"), heightmap on unit 1.
+    */
+    public void Draw(Matrix4 view, Matrix4 projection, Vector3 lightDir, Vector3 viewPos, SpecialEffects effects)
+    {
+        shader.UseShader();
+        shader.SetMatrix4("view", view);
+        shader.SetMatrix4("projection", projection);
+        shader.SetVector3("lightDir", lightDir);
+        shader.SetVector3("viewPos", viewPos);
 
-        string fragmentShaderInfo = GL.GetShaderInfoLog(fragmentShaderObject);
-        if (fragmentShaderInfo != string.Empty)
-        {
-            Console.WriteLine("TERRAIN FRAG: " + fragmentShaderInfo);
-        }
+        shader.SetInt("fogMode", effects.fogMode);                                         // fog uniforms: this is a separate shader program, so it needs its own copy
+        shader.SetVector3("fogColour", effects.fogColour);
+        shader.SetFloat("fogDensity", effects.fogDensity);
+        shader.SetFloat("fogStart", effects.fogStart);
+        shader.SetFloat("fogEnd", effects.fogEnd);
 
-        // create shader program
-        terrainShaderProgram = GL.CreateProgram();
-        GL.AttachShader(terrainShaderProgram, vertexShaderObject);
-        GL.AttachShader(terrainShaderProgram, fragmentShaderObject);
-        GL.LinkProgram(terrainShaderProgram);
+        shader.SetMatrix4("model", Matrix4.CreateTranslation(0f, OffsetY, 0f));             // drop the terrain by OffsetY, like the original game, so the plane at y = 0 is above it
+        shader.SetFloat("heightScale", heightScale);
+        shader.SetFloat("terrainSize", width);
+        shader.SetVector3("colour", Vector3.One);                                          // no tint
+        shader.SetBool("useTexture", true);
 
-        GL.DetachShader(terrainShaderProgram, vertexShaderObject);
-        GL.DetachShader(terrainShaderProgram, fragmentShaderObject);
-        GL.DeleteShader(vertexShaderObject);
-        GL.DeleteShader(fragmentShaderObject);
+        GL.ActiveTexture(TextureUnit.Texture0);
+        GL.BindTexture(TextureTarget.Texture2D, textureHandle);
+        GL.ActiveTexture(TextureUnit.Texture1);
+        GL.BindTexture(TextureTarget.Texture2D, heightmapTextureInstance);
+        shader.SetInt("heightMap", 1);                                                     // sampler reads texture unit 1
 
-        GL.UseProgram(terrainShaderProgram);
+        GL.BindVertexArray(vao);
+        GL.DrawElements(PrimitiveType.Triangles, indexCount, DrawElementsType.UnsignedInt, 0);
+        GL.BindVertexArray(0);
+
+        GL.ActiveTexture(TextureUnit.Texture0);                                            // leave unit 0 active for everything else
+    }
+
+    // Frees the shader, grid buffers and both textures from the GPU.
+    public void Cleanup()
+    {
+        shader.DeleteShader();
+        GL.DeleteVertexArray(vao);
+        GL.DeleteBuffer(vbo);
+        GL.DeleteBuffer(ebo);
+        GL.DeleteTexture(textureHandle);
+        GL.DeleteTexture(heightmapTextureInstance);
     }
 }

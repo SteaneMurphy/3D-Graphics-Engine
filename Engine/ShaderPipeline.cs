@@ -142,6 +142,13 @@ public class ShaderPipeline
         
     }
 
+    // Sends an int uniform. Used for sampler uniforms, which take the number of the texture unit to read.
+    public void SetInt(string name, int value)
+    {
+        int location = GetUniformLocation(name);
+        GL.Uniform1(location, value);
+    }
+
     // Sends a vec3 uniform (e.g. colour, lightDir, viewPos) to the shader program.
     public void SetVector3(string name, Vector3 vector)
     {

@@ -54,7 +54,7 @@ public class BalloonState
         int position_z = random.Next(0, (int)Terrain.length);
         float balloon_h = random.Next(15, 65);
 
-        Vector3 worldPos = Terrain.WorldPositionFromHeightMap(position_x, position_z) + new Vector3(0f, balloon_h, 0f);
+        Vector3 worldPos = new Vector3(position_x, Terrain.GetHeightMapAt(position_x, position_z), position_z) + new Vector3(0f, balloon_h, 0f);
         node = scene.AddObjectToScene(model, worldPos);
 
         rotation = new Vector3(0f, random.Next(0, 360), 0f);
