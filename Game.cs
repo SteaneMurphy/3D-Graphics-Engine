@@ -114,6 +114,7 @@ public class Game : GameWindow
             string objectName = Path.GetFileNameWithoutExtension(objectPath);
             ObjectNode model = new ObjectNode(objectName);
             model.AddParts(materialData);
+            model.SetBoundsOnRoot();
             model.BuildMeshes();
             models.Add(objectName, model);
 
@@ -137,6 +138,7 @@ public class Game : GameWindow
 
         // start a new game
         SetupNewGame();
+        terrain.UploadHeightMap(); 
 
         base.OnLoad();
     }
@@ -302,10 +304,14 @@ public class Game : GameWindow
         {
             int x = Random.Shared.Next(0, (int)Terrain.width);                                  // random heightmap pixel
             int z = Random.Shared.Next(0, (int)Terrain.length);
-            Vector3 groundPos = new Vector3(x, Terrain.GetHeightMapAt(x, z), z);                     
+            Vector3 groundPos = new Vector3(x, Terrain.GetHeightMapAt(x, z), z);
+            
+            ObjectNode rndBuilding = farmBuildings[Random.Shared.Next(0, farmBuildings.Count)];         
+            rndBuilding.position = groundPos;
 
-            sceneManager.AddObjectToScene(farmBuildings[Random.Shared.Next(0, farmBuildings.Count)], groundPos);
-        }
+            sceneManager.AddObjectToScene(rndBuilding, groundPos);
+            terrain.FlattenGeometry(rndBuilding);
+        }                                     
     }
 
     private bool firstMove = true;

@@ -33,7 +33,6 @@ public class ObjectLoader
         (position, normal, UV) to the current part. Every corner gets its own vertex,
         so the indices just count up.
 
-        Once loaded, the model is moved so it is centred on X/Z and sits on y = 0.
     */
     public static MaterialPart[] ParseObjectData(string path)
     {
@@ -96,34 +95,6 @@ public class ObjectLoader
         }
 
         return materials.ToArray();
-    }
-
-    /*
-        Finds the model's bounding box and returns the offset that puts it at the origin:
-        centre on X and Z, bottom on Y, so the model sits on the ground.
-    */
-    private static Vector3 CalculateObjectBounds(List<Vector3> positions)
-    {
-        Vector3 minValues = positions[0];
-        Vector3 maxValues = positions[0];
-
-        foreach(Vector3 position in positions)
-        {
-            if(position.X < minValues.X) minValues.X = position.X;
-            if(position.Y < minValues.Y) minValues.Y = position.Y;
-            if(position.Z < minValues.Z) minValues.Z = position.Z;
-            if(position.X > maxValues.X) maxValues.X = position.X;
-            if(position.Y > maxValues.Y) maxValues.Y = position.Y;
-            if(position.Z > maxValues.Z) maxValues.Z = position.Z;
-        }
-
-        Vector3 offset = Vector3.Zero;
-
-        offset.X = (minValues.X + maxValues.X) / 2;
-        offset.Y = minValues.Y;
-        offset.Z = (minValues.Z + maxValues.Z) / 2;
-
-        return offset;
     }
 }
 

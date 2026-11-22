@@ -16,7 +16,8 @@ public class ObjectNode
     public Vector3 scale;
     public List<ObjectNode> childNodes;
     public Mesh? mesh;
-    public MaterialPart? part;                      // vertex data + material   
+    public MaterialPart? part;                      // vertex data + material
+    public Vector3 bounds;
 
     public ObjectNode(string _name)
     {
@@ -106,6 +107,22 @@ public class ObjectNode
         {
             node.RenderNode(textures, _current, localToWorldSpace);
         }
+    }
+
+    public void SetBoundsOnRoot()
+    {
+        List<Vector3> positions = new List<Vector3>();
+
+        foreach (ObjectNode child in childNodes)
+        {
+            List<float> v = child.part!.vertices;
+            for (int i = 0; i < v.Count; i += 8)
+            {
+                positions.Add(new Vector3(v[i], v[i + 1], v[i + 2]));   
+            }
+        }
+        
+        bounds = Utility.CalculateObjectBounds(positions);
     }
 
     // Frees this node's mesh from the GPU, then every child's. Called on the scene root from the main window.

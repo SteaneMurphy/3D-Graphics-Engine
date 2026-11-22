@@ -1,11 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Channels;
-using System.Threading.Tasks;
-using OpenTK;
-using OpenTK.Graphics.OpenGL4;
+﻿using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using StbImageSharp;
 
@@ -71,17 +64,6 @@ public class Terrain : GameObject
             }
         }
 
-        heightmapTextureInstance = GL.GenTexture();
-        GL.BindTexture(TextureTarget.Texture2D, heightmapTextureInstance);
-
-        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R32f, (int)width, (int)length, 0, PixelFormat.Red, PixelType.Float, heights);
-        //GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMinFilter.Linear);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.ClampToEdge);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.ClampToEdge);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapR, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.ClampToEdge);
-
         // Load Texture for ground surface
         textureHandle = GL.GenTexture();
         GL.BindTexture(TextureTarget.Texture2D, textureHandle);
@@ -101,10 +83,24 @@ public class Terrain : GameObject
         GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMinFilter.Linear);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.Repeat);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.Repeat);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapR, (int)OpenTK.Graphics.OpenGL4.TextureWrapMode.Repeat);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapR, (int)TextureWrapMode.Repeat);
 
+    }
+
+    // Sends heights[] to the GPU as the heightmap texture. Call once, after buildings have flattened the terrain.
+    public void UploadHeightMap()
+    {
+        heightmapTextureInstance = GL.GenTexture();
+        GL.BindTexture(TextureTarget.Texture2D, heightmapTextureInstance);
+
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R32f, (int)width, (int)length, 0, PixelFormat.Red, PixelType.Float, heights);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMinFilter.Linear);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
     }
 
     /*
@@ -196,6 +192,38 @@ public class Terrain : GameObject
         GL.BindVertexArray(0);
 
         GL.ActiveTexture(TextureUnit.Texture0);                                            // leave unit 0 active for everything else
+    }
+
+    public void FlattenGeometry(ObjectNode model)
+    {
+        int centerX = (int)model.position.X;
+        int centerZ = (int)model.position.Z;
+
+        float target = heights[centerX + centerZ * (int)width];          // ground height at the building's centre
+
+        float bounds = MathF.Max(model.bounds.X, model.bounds.Z) * 1.2f;
+        int radius = (int)MathF.Ceiling(bounds);
+        
+        for (int z = centerZ - radius; z <= centerZ + radius; z++)
+        {
+            for (int x = centerX - radius; x <= centerX + radius; x++)
+            {
+                float distanceX = x - centerX;
+                float distanceZ = z - centerZ;
+                float distance = MathF.Sqrt((distanceX * distanceX) + (distanceZ * distanceZ));
+
+                if (distance < radius)
+                {
+                    if (x < 0 || z < 0 || x >= width || z >= length) continue;
+
+                    float distanceRatio = distance / radius;
+                    float blend = distanceRatio < 0.7f ? 1f : (1f - distanceRatio) / 0.3f;
+
+                    int index = x + z * (int)width;
+                    heights[index] += (target - heights[index]) * blend;
+                }
+            }
+        }
     }
 
     // Frees the shader, grid buffers and both textures from the GPU.
