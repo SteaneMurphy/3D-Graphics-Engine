@@ -15,6 +15,13 @@ using StbImageSharp;
 
 public class Plane
 {
+    // plane movement
+    public float Roll;
+    public float RollSpeed = 90f;        // degrees per second
+    public float MaxRoll = 60f;
+    public float PitchSpeed = 45f;       // degrees per second
+    public float BankTurnRate = 1f;      // how hard banking turns the plane
+
     public ObjectNode node = null!;                     // the plane's copy in the scene, created in Spawn
 
     /*
@@ -96,6 +103,38 @@ public class Plane
     public float LiftSpeed = 256.0f;
     public float Turn = 0f;
     public float Lift = 0f;
+
+    public void Fly(KeyboardState keyboard, float deltaT)
+    {
+        // A/D bank left/right, level out when neither is held
+        if (keyboard.IsKeyDown(Keys.A)) Roll -= RollSpeed * deltaT;
+        else if (keyboard.IsKeyDown(Keys.D)) Roll += RollSpeed * deltaT;
+        else Roll -= Roll * 2f * deltaT;
+        Roll = Math.Clamp(Roll, -MaxRoll, MaxRoll);
+
+        // W/S nose down/up (flight-stick style)
+        if (keyboard.IsKeyDown(Keys.W)) Pitch -= PitchSpeed * deltaT;
+        if (keyboard.IsKeyDown(Keys.S)) Pitch += PitchSpeed * deltaT;
+
+        // banking is what turns the plane
+        Yaw += Roll * BankTurnRate * deltaT;
+
+        // pitch and yaw on the plane node (ObjectNode applies X then Y, the order a plane needs)
+        rotation = new Vector3(-Pitch, 180f - Yaw, 0f);
+
+        // roll on the mesh parts: children are rotated before the parent, so roll happens first
+        foreach (ObjectNode part in node.childNodes)
+        {
+            part.rotation = new Vector3(0f, 0f, Roll);
+        }
+
+        // fly the way the nose points (roll doesn't change where the nose points)
+        Matrix4 r = Matrix4.CreateRotationX(MathHelper.DegreesToRadians(rotation.X)) *
+                    Matrix4.CreateRotationY(MathHelper.DegreesToRadians(rotation.Y));
+        Vector3 forward = Vector3.TransformVector(Vector3.UnitZ, r);
+
+        position += forward * FlySpeed * deltaT;
+    }
 
     public void OnFrameUpdate(MouseState mouse, int viewportW, int viewportH, double deltaT)
     {

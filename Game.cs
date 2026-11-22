@@ -63,6 +63,9 @@ public class Game : GameWindow
     SpecialEffects specialEffects = new SpecialEffects();
     Random random;
 
+    // camera settings
+    float cameraDistance = 11.0f;
+
     // game settings
     public const int balloons_total = 8;
     public const int farmBuildingsTotal = 50;
@@ -81,6 +84,9 @@ public class Game : GameWindow
 
     protected override void OnLoad()
     {
+        // WSL TESTING FIX - CURSOR ISSUES - DELETE BEFORE BUILD
+        if (OperatingSystem.IsWindows()) CursorState = CursorState.Grabbed;    // WSLg can't lock the pointer, so only grab on Windows
+
         // random seed
         random = new Random();
 
@@ -152,11 +158,10 @@ public class Game : GameWindow
 
         // Setup camera position and rotation
         Vector3 cam_pos = new Vector3(0f, 0f, 0f);
-        Vector3 cam_dir = new Vector3(camera.Yaw, 20.0f, 0.0f);
-        float distance = 11.0f;
-        cam_pos.X = (float)(distance * -Math.Sin(cam_dir.X * (Math.PI / 180)) * Math.Cos((cam_dir.Y) * (Math.PI / 180)));
-        cam_pos.Y = (float)(distance * -Math.Sin((cam_dir.Y) * (Math.PI / 180)));
-        cam_pos.Z = (float)(-distance * Math.Cos((cam_dir.X) * (Math.PI / 180)) * Math.Cos((cam_dir.Y) * (Math.PI / 180)));
+        Vector3 cam_dir = new Vector3(camera.Yaw, camera.Pitch, 0.0f);
+        cam_pos.X = (float)(cameraDistance * -Math.Sin(cam_dir.X * (Math.PI / 180)) * Math.Cos((cam_dir.Y) * (Math.PI / 180)));
+        cam_pos.Y = (float)(cameraDistance * -Math.Sin((cam_dir.Y) * (Math.PI / 180)));
+        cam_pos.Z = (float)(-cameraDistance * Math.Cos((cam_dir.X) * (Math.PI / 180)) * Math.Cos((cam_dir.Y) * (Math.PI / 180)));
         Vector3 eyePos = plane.GetPosition() - cam_pos;                                     // where the camera actually is: behind and above the plane
         Matrix4 view = Matrix4.LookAt(eyePos, plane.GetPosition(), new Vector3(0f, 1f, 0f));
 
@@ -187,12 +192,6 @@ public class Game : GameWindow
         _current.SetMatrix4("projection", proj);
         sceneManager.RenderSceneObjects(textures, _current, Matrix4.Identity);
 
-
-        // Rotate & Move Plane
-        plane.rotation = new Vector3(0f, 180.0f + camera.Yaw, 0f);                          // degrees; 180 turns the model to face its flight direction
-        plane.UpdateVertices();
-        plane.position -= Vector3.Normalize(plane.Right) * plane.FlySpeed * (float)args.Time;
-
         // Draw Landscape
         terrain.Draw(view, proj, new Vector3(-0.3f, -1.0f, -0.5f), eyePos, specialEffects);
 
@@ -219,7 +218,8 @@ public class Game : GameWindow
 
         HandleInput(deltatime);
 
-        plane.OnFrameUpdate(this.MouseState, viewport[2], viewport[3], deltatime);
+        // Rotate & Move Plane
+        plane.Fly(KeyboardState, deltatime);
 
         // Plane can collect Balloons!
         for (int i = 0; i < m_balloons.Count; i++)
@@ -316,6 +316,8 @@ public class Game : GameWindow
 
     private bool firstMove = true;
     private Vector2 lastPos;
+
+
     private void HandleInput(float deltaT)
     {
         // Keyboard
@@ -325,32 +327,16 @@ public class Game : GameWindow
 
         // Mouse
         MouseState mouse = this.MouseState;
-        if (firstMove) // this bool variable is initially set to true
+        // Windows grabs the cursor, so the camera always follows the mouse.
+        // WSL can't lock the cursor, so there you hold the right mouse button and drag to orbit;
+        // release and move back when the cursor reaches the window edge.
+        if (OperatingSystem.IsWindows() || mouse.IsButtonDown(MouseButton.Right))
         {
-            lastPos = new Vector2(mouse.X, mouse.Y);
-            firstMove = false;
+            camera.Yaw   -= mouse.Delta.X * camera.Sensitivity * 0.1f;
+            camera.Pitch += mouse.Delta.Y * camera.Sensitivity * 0.1f;
         }
-        else
-        {
-            float TurnFactor = ((1.0f / viewport[2]) * mouse.X);
-            float TurnFactorN;
-            float midPoint = 0.5f;
-            if (TurnFactor > 0.5f)
-            {
-                TurnFactor = 1 - TurnFactor;
-                TurnFactorN = (1 - ((TurnFactor - ((1 - TurnFactor) * TurnFactor)) * (1 / (1 - midPoint))));
-            }
-            else
-            {
-                TurnFactorN = (TurnFactor - ((1 - TurnFactor) * TurnFactor)) * (1 / midPoint);
-            }
-
-            float deltaX = ((TurnFactorN - 0.5f) * 2f) * 0.1f;
-
-            //Apply yaw rotation to camera and plane together
-            camera.Yaw -= deltaX * 1f * plane.TurnSpeed * deltaT;
-            plane.Yaw -= deltaX * -1f * plane.TurnSpeed * deltaT;
-        }
+        cameraDistance -= mouse.ScrollDelta.Y;
+        cameraDistance = Math.Clamp(cameraDistance, 5f, 40f);
     }
 
     protected override void OnMouseMove(MouseMoveEventArgs e)
