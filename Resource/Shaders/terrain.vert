@@ -28,7 +28,19 @@ void main()
     vec4 worldPos = vec4(aXZ.x, h, aXZ.y, 1.0) * model;
     gl_Position = worldPos * view * projection;
 
-    vNorm = vec3(0.0, 1.0, 0.0);                            // flat for now; normals from neighbouring heights come next
+    // vNorm = vec3(0.0, 1.0, 0.0);                            // flat for now; normals from neighbouring heights come next
+
+    vec2 texelStep = 1.0 / vec2(textureSize(heightMap, 0));           // one texel in uv space
+    float worldSpacing = terrainSize * texelStep.x;                     // one texel in world units
+
+    float heightLeft  = texture(heightMap, uv - vec2(texelStep.x, 0.0)).r * heightScale;
+    float heightRight = texture(heightMap, uv + vec2(texelStep.x, 0.0)).r * heightScale;
+    float heightDown  = texture(heightMap, uv - vec2(0.0, texelStep.y)).r * heightScale;
+    float heightUp    = texture(heightMap, uv + vec2(0.0, texelStep.y)).r * heightScale;
+
+    // slope in x and z tilts the normal away from "straight up"
+    vNorm = normalize(vec3(heightLeft - heightRight, 2.0 * worldSpacing, heightDown - heightUp));
+
     vUV = uv;                                               // diffuse.png covers the whole map, like the old terrain
     vWorldPos = worldPos.xyz;
 }
