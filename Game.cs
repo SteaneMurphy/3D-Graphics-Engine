@@ -20,6 +20,7 @@ using OpenTK.Windowing.Common.Input;
 using System.Text.RegularExpressions;
 using System.ComponentModel;
 using Assimp;
+using OpenTK.Compute.OpenCL;
 
 public class Game : GameWindow
 {
@@ -213,6 +214,9 @@ public class Game : GameWindow
         // Post-processing passes draw the final image to the screen
         postProcessor.End((float)timeValue);
 
+        // UI
+        DrawUI((float)timeValue);
+
         // Finalise Frame
         this.Context.SwapBuffers();
         base.OnRenderFrame(args);
@@ -356,6 +360,46 @@ public class Game : GameWindow
             placedObjects.Add(newObject);
             terrain.FlattenGeometry(rndBuilding);
         }                                     
+    }
+
+    private void DrawUI(float totalTime)
+    {
+        const float iconSpacingPixels = 60f;
+        const float marginPixels = 50f;
+        const float balloonScale = 20f;
+        const float spinSpeedDegrees = 90f;
+
+        GL.Clear(ClearBufferMask.DepthBufferBit);
+        GL.Enable(EnableCap.DepthTest);
+
+        int screenWidth = ClientSize.X;
+        int screenHeight = ClientSize.Y;
+        Matrix4 uiProjection = Matrix4.CreateOrthographicOffCenter(0, screenWidth, 0, screenHeight, -1000f, 1000f);
+
+        _current.UseShader();
+        _current.SetMatrix4("view", Matrix4.Identity);
+        _current.SetMatrix4("projection", uiProjection);
+        _current.SetVector3("viewPos", new Vector3(0f, 0f, 1000f));
+        _current.SetInt("fogMode", 0);
+
+        int iconIndex = 0;
+
+        foreach (BalloonState balloon in m_balloons)
+        {
+            if (balloon.collected) continue;
+
+            float spinRadians = MathHelper.DegreesToRadians(totalTime * spinSpeedDegrees + iconIndex * 45f);
+            Vector3 screenPosition = new Vector3(marginPixels + iconIndex * iconSpacingPixels,
+                                                 screenHeight - marginPixels,
+                                                 0f);
+
+            Matrix4 hudMatrix = Matrix4.CreateScale(balloonScale)
+                            * Matrix4.CreateRotationY(spinRadians)
+                            * Matrix4.CreateTranslation(screenPosition);
+
+            models["balloon"].RenderNode(textures, _current, hudMatrix);
+            iconIndex++;
+        }
     }
 
     private bool firstMove = true;
