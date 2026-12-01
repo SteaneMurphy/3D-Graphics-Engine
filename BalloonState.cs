@@ -1,10 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using OpenTK.Mathematics;
-using System.Diagnostics;
+﻿using OpenTK.Mathematics;
 
 public class BalloonState
 {
@@ -17,6 +11,7 @@ public class BalloonState
     public ObjectNode node = null!;                     // this balloon's copy in the scene, created in Spawn
     public bool collected;
     public float animate;
+    private float heightAboveGround;
 
     /*
         Position, rotation and scale live on the scene node, so changing them here moves
@@ -53,6 +48,7 @@ public class BalloonState
         int position_x = random.Next(0, (int)Terrain.width);
         int position_z = random.Next(0, (int)Terrain.length);
         float balloon_h = random.Next(15, 65);
+        heightAboveGround = balloon_h;
 
         Vector3 worldPos = new Vector3(position_x, Terrain.GetHeightMapAt(position_x, position_z), position_z) + new Vector3(0f, balloon_h, 0f);
         node = scene.AddObjectToScene(model, worldPos);
@@ -94,5 +90,11 @@ public class BalloonState
             }
         }
         return false;
+    }
+
+    public void FixBalloonHeight()
+    {
+        float groundHeight = Terrain.GetHeightMapAt((int)position.X, (int)position.Z);
+        position = new Vector3(position.X, groundHeight + heightAboveGround, position.Z);
     }
 }

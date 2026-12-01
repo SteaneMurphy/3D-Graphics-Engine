@@ -15,6 +15,10 @@ public class Terrain : GameObject
     private int gridResolution = 512;               // vertices per side of the flat grid. The heightmap is 2048, so one vertex every 4 units
     private int indexCount;                         // how many indices Draw needs to draw
 
+    // adjustable terrain settings
+    public const float minHeight = 200f;
+    public const float maxHeight = 1500f;
+
     public Terrain(string vertShaderPath, string fragShaderPath)
     {
         shader = new ShaderPipeline(vertShaderPath, fragShaderPath);
@@ -224,6 +228,11 @@ public class Terrain : GameObject
                 }
             }
         }
+    }
+
+    public static void AdjustHeightScale(float amount)
+    {
+        heightScale = Math.Clamp(heightScale + amount, minHeight, maxHeight);
     }
 
     // Frees the shader, grid buffers and both textures from the GPU.

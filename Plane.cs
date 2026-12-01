@@ -22,7 +22,14 @@ public class Plane
     public float PitchSpeed = 45f;       // degrees per second
     public float BankTurnRate = 1f;      // how hard banking turns the plane
 
-    public ObjectNode node = null!;                     // the plane's copy in the scene, created in Spawn
+    public ObjectNode node = null!; 
+    public ObjectNode propeller = null!;
+    public ObjectNode rudder = null!;
+    private ObjectNode rollNode = null!;            // holds roll only, so the parts are free to move
+    private ObjectNode propellerPivot = null!;      // sits at the propeller hub, holds the spin
+    public float PropellerSpeed = 1500f;            // degrees per second
+    private ObjectNode rudderPivot = null!;         // sits on the rudder hinge, holds the swing
+    public float MaxRudder = 30f;                   // degrees at full bank
 
     /*
         Position and rotation live on the scene node, so moving the plane here moves what
@@ -49,6 +56,38 @@ public class Plane
     public void Spawn(SceneManager scene, ObjectNode model, Vector3 startPos)
     {
         node = scene.AddObjectToScene(model, startPos);
+
+        propeller = node.childNodes.Find(part => part.name == "P-51_Mustang_Propeller")!;
+        rudder = node.childNodes.Find(part => part.name == "P-51_Mustang_Rudder")!;
+
+        // plane → rollNode → parts
+        rollNode = new ObjectNode("Roll");
+        rollNode.childNodes.AddRange(node.childNodes);
+        node.childNodes.Clear();
+        node.childNodes.Add(rollNode);
+
+        // move the propeller so its hub sits on the pivot, and put the pivot at the hub
+        var (propMin, propMax) = PartBounds(propeller);
+        propellerPivot = new ObjectNode("PropellerPivot");
+        Vector3 hub = (propMin + propMax) / 2f;
+        propellerPivot.position = hub;
+        propeller.position = -hub;
+
+        rollNode.childNodes.Remove(propeller);
+        rollNode.childNodes.Add(propellerPivot);
+        propellerPivot.childNodes.Add(propeller);
+
+        // rudder hinges on its front edge (max Z, since the nose points +Z)
+        var (rudMin, rudMax) = PartBounds(rudder);
+        Vector3 hinge = new Vector3((rudMin.X + rudMax.X) / 2f, (rudMin.Y + rudMax.Y) / 2f, rudMax.Z);
+
+        rudderPivot = new ObjectNode("RudderPivot");
+        rudderPivot.position = hinge;
+        rudder.position = -hinge;
+
+        rollNode.childNodes.Remove(rudder);
+        rollNode.childNodes.Add(rudderPivot);
+        rudderPivot.childNodes.Add(rudder);
     }
 
     private Vector3 up = Vector3.UnitY;
@@ -104,6 +143,23 @@ public class Plane
     public float Turn = 0f;
     public float Lift = 0f;
 
+    // min and max corners of a part's vertices (8 floats per vertex, position first)
+    private (Vector3 min, Vector3 max) PartBounds(ObjectNode part)
+    {
+        List<float> v = part.part!.vertices;
+        Vector3 min = new Vector3(v[0], v[1], v[2]);
+        Vector3 max = min;
+
+        for (int i = 0; i < v.Count; i += 8)
+        {
+            Vector3 p = new Vector3(v[i], v[i + 1], v[i + 2]);
+            min = Vector3.ComponentMin(min, p);
+            max = Vector3.ComponentMax(max, p);
+        }
+
+        return (min, max);
+    }
+
     public void Fly(KeyboardState keyboard, float deltaT)
     {
         // A/D bank left/right, level out when neither is held
@@ -123,10 +179,11 @@ public class Plane
         rotation = new Vector3(-Pitch, 180f - Yaw, 0f);
 
         // roll on the mesh parts: children are rotated before the parent, so roll happens first
-        foreach (ObjectNode part in node.childNodes)
-        {
-            part.rotation = new Vector3(0f, 0f, Roll);
-        }
+        rollNode.rotation = new Vector3(0f, 0f, Roll);
+
+        float spin = (propellerPivot.rotation.Z + PropellerSpeed * deltaT) % 360f;
+        propellerPivot.rotation = new Vector3(0f, 0f, spin);
+        rudderPivot.rotation = new Vector3(0f, Roll / MaxRoll * MaxRudder, 0f);
 
         // fly the way the nose points (roll doesn't change where the nose points)
         Matrix4 r = Matrix4.CreateRotationX(MathHelper.DegreesToRadians(rotation.X)) *

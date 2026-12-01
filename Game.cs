@@ -61,7 +61,9 @@ public class Game : GameWindow
     Terrain terrain;
     Plane plane;
     SpecialEffects specialEffects = new SpecialEffects();
+    PostProcessor postProcessor = null!;
     Random random;
+    List<ObjectNode> placedObjects = new List<ObjectNode>();
 
     // camera settings
     float cameraDistance = 11.0f;
@@ -93,6 +95,9 @@ public class Game : GameWindow
         // OpenGL Setup
         GL.Enable(EnableCap.DepthTest);
         GL.ClearColor(new Color4(0.3f, 0.4f, 0.5f, 1f));
+
+        // post-processing: effects in Resource/Shaders/PostProcess, P turns it on/off
+        postProcessor = new PostProcessor("Resource/Shaders/PostProcess", "Resource/Shaders/fullscreen.vert", ClientSize.X, ClientSize.Y);
 
         // Report which GPU/driver is rendering (helps diagnose software rendering, e.g. under WSL)
         Console.WriteLine($"OpenGL: {GL.GetString(StringName.Version)} | Renderer: {GL.GetString(StringName.Renderer)} | Vendor: {GL.GetString(StringName.Vendor)}");
@@ -151,6 +156,7 @@ public class Game : GameWindow
 
     protected override void OnRenderFrame(FrameEventArgs args)
     {
+        postProcessor.Begin();                                                              // scene goes off-screen when an effect is on
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
         // update the uniform color
@@ -166,6 +172,12 @@ public class Game : GameWindow
         Matrix4 view = Matrix4.LookAt(eyePos, plane.GetPosition(), new Vector3(0f, 1f, 0f));
 
         Matrix4 proj = camera.GetProjectionMatrix();
+
+        postProcessor.SetCamera(view, proj, eyePos);                                        // for depth-based effects
+        postProcessor.Focus = plane.position;
+        postProcessor.Params = new Vector4(MathHelper.DegreesToRadians(plane.Roll),     // x: bank
+                                           MathHelper.DegreesToRadians(plane.Pitch),    // y: nose up/down
+                                           0f, 0f);
 
         _current.UseShader();
 
@@ -197,6 +209,9 @@ public class Game : GameWindow
 
         // Skybox last: it only fills pixels nothing else has drawn to (depth test Lequal at the far plane)
         skybox.DrawSkyBox(view, proj);
+
+        // Post-processing passes draw the final image to the screen
+        postProcessor.End((float)timeValue);
 
         // Finalise Frame
         this.Context.SwapBuffers();
@@ -243,6 +258,32 @@ public class Game : GameWindow
         {
             specialEffects.ChangeFogEffect();
         }
+
+        if (KeyboardState.IsKeyPressed(Keys.P))
+        {
+            postProcessor.Toggle();
+        }
+
+        float heightChange = 0f;
+        if (KeyboardState.IsKeyDown(Keys.Equal)) heightChange = 300f * deltatime;
+        if (KeyboardState.IsKeyDown(Keys.Minus)) heightChange = -300f * deltatime;
+
+        if (heightChange != 0f)
+        {
+            Terrain.AdjustHeightScale(heightChange);
+
+            foreach (ObjectNode placedObject in placedObjects)
+            {
+                Vector3 objectPos = placedObject.position;
+                float groundHeight = Terrain.GetHeightMapAt((int)placedObject.position.X, (int)placedObject.position.Z);
+                placedObject.position = new Vector3(objectPos.X, groundHeight, objectPos.Z);
+            }
+
+            foreach (BalloonState balloon in m_balloons)
+            {
+                if (!balloon.collected) balloon.FixBalloonHeight();
+            }
+        }
     }
 
     protected override void OnResize(ResizeEventArgs e)
@@ -252,6 +293,7 @@ public class Game : GameWindow
         GL.Viewport(0, 0, e.Width, e.Height);
         viewport[2] = e.Width;
         viewport[3] = e.Height;
+        postProcessor?.Resize(e.Width, e.Height);                                           // ?. because resize can fire before OnLoad
 
         projection = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(70f), ClientSize.X / (float)ClientSize.Y, 0.1f, 100f);
     }
@@ -262,6 +304,7 @@ public class Game : GameWindow
 
         _standard.DeleteShader();
         terrain.Cleanup();
+        postProcessor.Cleanup();
 
         foreach (Texture texture in textures.Values)
         {
@@ -309,7 +352,8 @@ public class Game : GameWindow
             ObjectNode rndBuilding = farmBuildings[Random.Shared.Next(0, farmBuildings.Count)];         
             rndBuilding.position = groundPos;
 
-            sceneManager.AddObjectToScene(rndBuilding, groundPos);
+            ObjectNode newObject = sceneManager.AddObjectToScene(rndBuilding, groundPos);
+            placedObjects.Add(newObject);
             terrain.FlattenGeometry(rndBuilding);
         }                                     
     }
