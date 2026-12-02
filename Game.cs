@@ -4,6 +4,8 @@ using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 
+public enum GameState { Playing, Won, Lose }                       // top level so UserInterface can read it too
+
 public class Game : GameWindow
 {
     // file paths
@@ -15,6 +17,7 @@ public class Game : GameWindow
     string terrainFragShaderPath = "Resource/Shaders/shader.frag";                  // terrain shares the standard fragment shader (lighting + texture)
     string uiVertShaderPath = "Resource/Shaders/ui.vert";
     string uiFragShaderPath = "Resource/Shaders/ui.frag";
+    string spritesFolder = "Resource/Sprites";
     string[] skyboxPaths =                                          // cubemap faces in OpenGL order: +X, -X, +Y, -Y, +Z, -Z
     {
         "Resource/Skybox/right.jpg",
@@ -24,18 +27,16 @@ public class Game : GameWindow
         "Resource/Skybox/front.jpg",
         "Resource/Skybox/back.jpg"
     };
-    string winTexturePath = "Resource/Sprites/winImage.png";
-    string loseTexturePath = "Resource/Sprites/loseImage.png";
 
     // classes and objects
     private int[] viewport = new int[4];
     ShaderPipeline _standard = null!;
     ShaderPipeline _current = null!;
-    ShaderPipeline _ui = null!;
     MaterialPart[] materialData = null!;
     Dictionary<string, Texture> textures;
     Dictionary<string, ObjectNode> models;
     SceneManager sceneManager = null!;
+    UserInterface userInterface = null!;
     List<Mesh> meshes = null!;
     ObjectNode root = null!;
     Matrix4 scale;
@@ -52,15 +53,8 @@ public class Game : GameWindow
     Random random;
     List<ObjectNode> placedObjects = new List<ObjectNode>();
     // state
-    enum GameState { Playing, Won, Lose }
     bool paused = false;
     GameState gameState;
-
-    // ui
-    Texture winTexture = null!;
-    Texture loseTexture = null!;
-    int uiQuadVao;
-    int uiQuadVbo;
 
     // camera settings
     float cameraDistance = 11.0f;
@@ -149,24 +143,11 @@ public class Game : GameWindow
         _current = _standard;
 
         // ui
-        _ui = new ShaderPipeline(uiVertShaderPath, uiFragShaderPath);
-        _ui.BuildShaders();
-        winTexture = new Texture(winTexturePath);
-        loseTexture = new Texture(loseTexturePath);
+        userInterface = new UserInterface(uiVertShaderPath, uiFragShaderPath, spritesFolder);
 
         // start a new game
         SetupNewGame();
         terrain.UploadHeightMap();
-
-        float[] quadCorners = { 0f, 0f,   1f, 0f,   0f, 1f,   1f, 1f };    // triangle strip: bottom-left, bottom-right, top-left, top-right
-        uiQuadVao = GL.GenVertexArray();
-        GL.BindVertexArray(uiQuadVao);
-        uiQuadVbo = GL.GenBuffer();
-        GL.BindBuffer(BufferTarget.ArrayBuffer, uiQuadVbo);
-        GL.BufferData(BufferTarget.ArrayBuffer, quadCorners.Length * sizeof(float), quadCorners, BufferUsageHint.StaticDraw);
-        GL.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);
-        GL.EnableVertexAttribArray(0);
-        GL.BindVertexArray(0);
 
         base.OnLoad();
     }
@@ -220,28 +201,8 @@ public class Game : GameWindow
         // Skybox last: it only fills pixels nothing else has drawn to (depth test Lequal at the far plane)
         skybox.DrawSkyBox(view, proj);
 
-        // UI
-        DrawUI((float)timeValue);
-        
-        if (gameState == GameState.Won)
-        {
-            float imageWidth = 600f;
-            float imageHeight = 300f;
-            RenderImageUI(winTexture,
-                          (ClientSize.X - imageWidth) / 2f,       // centred
-                          (ClientSize.Y - imageHeight) / 2f,
-                           imageWidth, imageHeight);
-        }
-
-        if (gameState == GameState.Lose)
-        {
-            float imageWidth = 600f;
-            float imageHeight = 300f;
-            RenderImageUI(loseTexture,
-                          (ClientSize.X - imageWidth) / 2f,       // centred
-                          (ClientSize.Y - imageHeight) / 2f,
-                           imageWidth, imageHeight);
-        }
+        // UI on top of everything: balloon counter, plus the win / lose screen when the game has ended
+        userInterface.Draw(ClientSize, (float)timeValue, gameState, m_balloons, models["balloon"], textures, _current);
 
         // Finalise Frame
         this.Context.SwapBuffers();
@@ -365,10 +326,7 @@ public class Game : GameWindow
 
         _standard.DeleteShader();
         terrain.Cleanup();
-        _ui.DeleteShader();
-        winTexture.Cleanup();
-        GL.DeleteVertexArray(uiQuadVao);
-        GL.DeleteBuffer(uiQuadVbo);
+        userInterface.Cleanup();
 
         foreach (Texture texture in textures.Values)
         {
@@ -425,70 +383,6 @@ public class Game : GameWindow
             placedObjects.Add(newObject);
             terrain.FlattenGeometry(rndBuilding);
         }                                     
-    }
-
-    private void DrawUI(float totalTime)
-    {
-        const float iconSpacingPixels = 50f;
-        const float marginPixels = 50f;
-        const float balloonScale = 3f;
-        const float spinSpeedDegrees = 90f;
-
-        GL.Clear(ClearBufferMask.DepthBufferBit);
-        GL.Enable(EnableCap.DepthTest);
-
-        int screenWidth = ClientSize.X;
-        int screenHeight = ClientSize.Y;
-        Matrix4 uiProjection = Matrix4.CreateOrthographicOffCenter(0, screenWidth, 0, screenHeight + 10f, -1000f, 1000f);
-
-        _current.UseShader();
-        _current.SetMatrix4("view", Matrix4.Identity);
-        _current.SetMatrix4("projection", uiProjection);
-        _current.SetVector3("viewPos", new Vector3(0f, 0f, 1000f));
-        _current.SetInt("fogMode", 0);
-
-        int iconIndex = 0;
-
-        foreach (BalloonState balloon in m_balloons)
-        {
-            if (balloon.collected) continue;
-
-            float spinRadians = MathHelper.DegreesToRadians(totalTime * spinSpeedDegrees + iconIndex * 45f);
-            Vector3 screenPosition = new Vector3(marginPixels + iconIndex * iconSpacingPixels,
-                                                 screenHeight - marginPixels,
-                                                 0f);
-
-            Matrix4 hudMatrix = Matrix4.CreateScale(balloonScale)
-                            * Matrix4.CreateRotationY(spinRadians)
-                            * Matrix4.CreateTranslation(screenPosition);
-
-            models["balloon"].RenderNode(textures, _current, hudMatrix);
-            iconIndex++;
-        }
-    }
-
-    private void RenderImageUI(Texture image, float leftPixels, float bottomPixels, float widthPixels, float heightPixels)
-    {
-        Matrix4 uiProjection = Matrix4.CreateOrthographicOffCenter(0, ClientSize.X, 0, ClientSize.Y, -1f, 1f);
-        Matrix4 placement = Matrix4.CreateScale(widthPixels, heightPixels, 1f)
-                        * Matrix4.CreateTranslation(leftPixels, bottomPixels, 0f);
-
-        GL.Disable(EnableCap.DepthTest);                                        // always on top
-        GL.Enable(EnableCap.Blend);
-        GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha); // transparent parts of the png show the scene
-
-        _ui.UseShader();
-        _ui.SetMatrix4("projection", uiProjection);
-        _ui.SetMatrix4("model", placement);
-        _ui.SetInt("image", 0);
-        image.UseTexture();                                                     // binds to texture unit 0
-
-        GL.BindVertexArray(uiQuadVao);
-        GL.DrawArrays(PrimitiveType.TriangleStrip, 0, 4);
-        GL.BindVertexArray(0);
-
-        GL.Disable(EnableCap.Blend);
-        GL.Enable(EnableCap.DepthTest);
     }
 
     private bool firstMove = true;
