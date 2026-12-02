@@ -1,17 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
-using Assimp;
-using Assimp.Configs;
-using Assimp.Unmanaged;
-using OpenTK;
-using OpenTK.Graphics.OpenGL4;
-using OpenTK.Mathematics;
+﻿using OpenTK.Mathematics;
 using OpenTK.Windowing.GraphicsLibraryFramework;
-using StbImageSharp;
 
 public class Plane
 {
@@ -230,3 +218,54 @@ public class Plane
         
     }
 }
+
+/*
+    References
+
+    Banked turn. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Banked_turn
+
+    Blender Foundation. (2026). Blender [Computer software].
+        https://www.blender.org
+
+    Blender Foundation. (n.d.-a). Separate. Blender manual.
+        https://docs.blender.org/manual/en/latest/modeling/meshes/editing/mesh/separate.html
+
+    Blender Foundation. (n.d.-b). Wavefront OBJ. Blender manual.
+        https://docs.blender.org/manual/en/latest/files/import_export/obj.html
+
+    de Vries, J. (n.d.-a). Camera. LearnOpenGL.
+        https://learnopengl.com/Getting-started/Camera
+
+    de Vries, J. (n.d.-b). Transformations. LearnOpenGL.
+        https://learnopengl.com/Getting-started/Transformations
+
+    Euler angles. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Euler_angles
+
+    Exponential decay. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Exponential_decay
+
+    Fiedler, G. (2004, June 1). Integration basics. Gaffer On Games.
+        https://gafferongames.com/post/integration_basics/
+
+    Jonathan, S. (2021, September). Scene graph. LearnOpenGL.
+        https://learnopengl.com/Guest-Articles/2021/Scene/Scene-Graph
+
+    Minimum bounding box. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Minimum_bounding_box
+
+    NASA Glenn Research Center. (n.d.-a). Aircraft rotations. Beginner's Guide to Aeronautics.
+        https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/aircraft-rotations/
+
+    NASA Glenn Research Center. (n.d.-b). Banking turns. Beginner's Guide to Aeronautics.
+        https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/banking-turns/
+
+    OpenTK. (n.d.). Matrix4 [API reference]. OpenTK.
+        https://opentk.net/api/OpenTK.Mathematics.Matrix4.html
+
+    Rotation matrix. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Rotation_matrix
+
+    Torrens University Australia. (2025). GPR2 Balloon Hunt [Starter project, GPR202 Assessment 3]. Unpublished course material.
+*/

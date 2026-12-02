@@ -51,6 +51,21 @@ void main()
     de Vries, J. (n.d.). Coordinate systems. LearnOpenGL.
         https://learnopengl.com/Getting-started/Coordinate-Systems
 
-    de Vries, J. (n.d.). Textures. LearnOpenGL.
-        https://learnopengl.com/Getting-started/Textures
+    Finite difference. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Finite_difference
+
+    Khronos Group. (n.d.-a). normalize [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/normalize.xhtml
+
+    Khronos Group. (n.d.-b). texture [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/texture.xhtml
+
+    Khronos Group. (n.d.-c). textureSize [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/textureSize.xhtml
+
+    Normal (geometry). (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Normal_(geometry)
+
+    Paone, J. (2021). Height map. LearnOpenGL.
+        https://learnopengl.com/Guest-Articles/2021/Tessellation/Height-map
 */

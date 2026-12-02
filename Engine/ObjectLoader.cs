@@ -101,17 +101,18 @@ public class ObjectLoader
 /*
     References (Claude used to determine OBJ and MTL file structure)
 
-    Anthropic. (2026). Claude [Large language model]. https://claude.ai
+    Anthropic. (2026). Claude [Large language model].
+        https://claude.ai
 
-    Microsoft. (n.d.-a). CultureInfo.InvariantCulture property [API reference]. Microsoft Learn.
-        https://learn.microsoft.com/en-us/dotnet/api/system.globalization.cultureinfo.invariantculture
-
-    Microsoft. (n.d.-b). Single.TryParse method [API reference]. Microsoft Learn.
-        https://learn.microsoft.com/en-us/dotnet/api/system.single.tryparse
+    Open Asset Import Library. (n.d.). Assimp documentation.
+        https://assimp-docs.readthedocs.io/
 
     Ramey, D., Rose, L., & Tyerman, L. (1995). MTL material format (Lightwave, OBJ). Paul Bourke.
         https://paulbourke.net/dataformats/mtl/
 
     Wavefront Technologies. (n.d.). Object files (.obj). Paul Bourke.
         https://paulbourke.net/dataformats/obj/
+
+    Woodfield, N. (2018). AssimpNet (Version 4.1.0) [Computer software]. NuGet.
+        https://www.nuget.org/packages/AssimpNet/4.1.0
 */

@@ -2,9 +2,11 @@
 using OpenTK.Mathematics;
 using StbImageSharp;
 
-public class Terrain : GameObject
+public class Terrain
 {
     ShaderPipeline shader;
+    int vao, vbo, ebo;                              // the flat (x, z) grid
+    int textureHandle;                              // ground colour (diffuse.png)
     public static readonly uint width = 2048;
     public static readonly uint length = 2048;
     public static float OffsetY = -600;
@@ -163,7 +165,7 @@ public class Terrain : GameObject
     }
 
     /*
-        Draws the terrain with its own shader (terrain.vert + shader.frag), like Skybox.DrawSkyBox.
+        Draws the terrain with its own shader (terrain.vert + shader.frag)
         Ground colour on texture unit 0 (shader.frag's "tex"), heightmap on unit 1.
     */
     public void Draw(Matrix4 view, Matrix4 projection, Vector3 lightDir, Vector3 viewPos, SpecialEffects effects)
@@ -199,6 +201,15 @@ public class Terrain : GameObject
         GL.ActiveTexture(TextureUnit.Texture0);                                            // leave unit 0 active for everything else
     }
 
+    /*
+        Flattens a circular pad of ground under a placed building, so it doesn't float or
+        sink into a slope. Every height inside the circle is pulled towards the height at the
+        building's centre: fully flat in the inner 70%, then blending back to the natural
+        ground towards the edge so there's no cliff. The circle's radius comes from the
+        model's bounds (its wider side, plus 20%).
+
+        Only edits the CPU heights[] copy, so call it before UploadHeightMap sends them to the GPU.
+    */
     public void FlattenGeometry(ObjectNode model)
     {
         int centerX = (int)model.position.X;
@@ -231,6 +242,18 @@ public class Terrain : GameObject
         }
     }
 
+    /*
+        Smooths heights[] with a box blur, so the 8-bit heightmap's steps (256 levels, about
+        4 world units each) become slopes instead of terraces. Each height becomes the average
+        of the heights within `radius` pixels of it.
+
+        Done as two 1D passes, rows then columns (a separable filter). The result is the same as
+        averaging the whole (2r+1) x (2r+1) square, but each pixel reads 2 x (2r+1) values instead
+        of (2r+1) squared: 22 instead of 121 at radius 5. Pixels past the edge repeat the edge
+        pixel, so the border is smoothed too.
+
+        Runs once at load, before buildings flatten the ground and before the upload to the GPU.
+    */
     private static void SmoothHeights(int radius)
     {
         int mapWidth = (int)width;
@@ -285,3 +308,36 @@ public class Terrain : GameObject
         GL.DeleteTexture(heightmapTextureInstance);
     }
 }
+
+/*
+    References
+
+    Box blur. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Box_blur
+
+    de Vries, J. (n.d.). Textures. LearnOpenGL.
+        https://learnopengl.com/Getting-started/Textures
+
+    Khronos Group. (n.d.-a). glDrawElements [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glDrawElements.xhtml
+
+    Khronos Group. (n.d.-b). glGenerateMipmap [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glGenerateMipmap.xhtml
+
+    Khronos Group. (n.d.-c). glTexImage2D [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glTexImage2D.xhtml
+
+    Khronos Group. (n.d.-d). glTexParameter [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glTexParameter.xhtml
+
+    Paone, J. (2021). Height map. LearnOpenGL.
+        https://learnopengl.com/Guest-Articles/2021/Tessellation/Height-map
+
+    Separable filter. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Separable_filter
+
+    StbSharp. (n.d.). StbImageSharp [Computer software]. GitHub.
+        https://github.com/StbSharp/StbImageSharp
+
+    Torrens University Australia. (2025). GPR2 Balloon Hunt [Starter project, GPR202 Assessment 3]. Unpublished course material.
+*/

@@ -4,7 +4,7 @@ using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 
-public enum GameState { Playing, Won, Lose }                       // top level so UserInterface can read it too
+public enum GameState { Playing, Won, Lose }                       // GLOBAL
 
 public class Game : GameWindow
 {
@@ -82,7 +82,7 @@ public class Game : GameWindow
         gameState = GameState.Playing;
 
         // WSL TESTING FIX - CURSOR ISSUES - DELETE BEFORE BUILD
-        if (OperatingSystem.IsWindows()) CursorState = CursorState.Grabbed;    // WSLg can't lock the pointer, so only grab on Windows
+        // if (OperatingSystem.IsWindows()) CursorState = CursorState.Grabbed;    // WSLg can't lock the pointer, so only grab on Windows
 
         // random seed
         random = new Random();
@@ -139,7 +139,7 @@ public class Game : GameWindow
         _standard.BuildShaders();
         _current = _standard;
 
-        // ui
+        // UI
         userInterface = new UserInterface(uiVertShaderPath, uiFragShaderPath, spritesFolder);
 
         // start a new game
@@ -162,7 +162,7 @@ public class Game : GameWindow
         cam_pos.X = (float)(cameraDistance * -Math.Sin(cam_dir.X * (Math.PI / 180)) * Math.Cos((cam_dir.Y) * (Math.PI / 180)));
         cam_pos.Y = (float)(cameraDistance * -Math.Sin((cam_dir.Y) * (Math.PI / 180)));
         cam_pos.Z = (float)(-cameraDistance * Math.Cos((cam_dir.X) * (Math.PI / 180)) * Math.Cos((cam_dir.Y) * (Math.PI / 180)));
-        Vector3 eyePos = plane.GetPosition() - cam_pos;                                     // where the camera actually is: behind and above the plane
+        Vector3 eyePos = plane.GetPosition() - cam_pos;                                     // behind and above the plane
         Matrix4 view = Matrix4.LookAt(eyePos, plane.GetPosition(), new Vector3(0f, 1f, 0f));
 
         Matrix4 proj = camera.GetProjectionMatrix();
@@ -192,10 +192,7 @@ public class Game : GameWindow
         _current.SetMatrix4("projection", proj);
         sceneManager.RenderSceneObjects(textures, _current, Matrix4.Identity);
 
-        // Draw Landscape
         terrain.Draw(view, proj, new Vector3(-0.3f, -1.0f, -0.5f), eyePos, specialEffects);
-
-        // Skybox last: it only fills pixels nothing else has drawn to (depth test Lequal at the far plane)
         skybox.DrawSkyBox(view, proj);
 
         // UI on top of everything: balloon counter, plus the win / lose screen when the game has ended
@@ -208,7 +205,7 @@ public class Game : GameWindow
 
     protected override void OnUpdateFrame(FrameEventArgs args)
     {
-        Title = $"GPR2 Balloon Hunt!         Remaining: {balloons_left}         FPS: {1f / args.Time:0}";
+        Title = $"GPR3 Balloon Hunt!         Remaining: {balloons_left}         FPS: {1f / args.Time:0}";
 
         base.OnUpdateFrame(args);
 
@@ -252,7 +249,7 @@ public class Game : GameWindow
             bool collected = m_balloons[i].collected;
             if (m_balloons[i].Update(plane.position, deltatime))
             {
-                // Destroy balloon.
+                // Destroy balloon -> handled elsewhere, forgot to port
             } 
             else
             {
@@ -269,6 +266,7 @@ public class Game : GameWindow
             specialEffects.ChangeFogEffect();
         }
 
+        // adjusts the height of the terrain in runtime to satisfy rubric, pointless otherwise
         float heightChange = 0f;
         if (KeyboardState.IsKeyDown(Keys.Equal)) heightChange = 300f * deltatime;
         if (KeyboardState.IsKeyDown(Keys.Minus)) heightChange = -300f * deltatime;
@@ -290,16 +288,13 @@ public class Game : GameWindow
             }
         }
 
+        // check for plane/ground/boundary collision
         if (Collision.PlaneHitGround(plane.position))
         {
             gameState = GameState.Lose;
         }
 
-        if (KeyboardState.IsKeyPressed(Keys.T))
-        {
-            gameState = GameState.Won;
-        }
-
+        // check if all balloons collected
         if (balloons_left == 0)
         {
             gameState = GameState.Won;
@@ -338,6 +333,11 @@ public class Game : GameWindow
         skybox.Cleanup();
     }
 
+
+
+    /*
+        GAME SPECIFIC FUNCTIONS
+    */
     private void SetupNewGame()
     {
         sceneManager.ClearScene();
@@ -412,3 +412,33 @@ public class Game : GameWindow
         base.OnMouseMove(e);
     }
 }
+
+/*
+    References
+
+    de Vries, J. (n.d.). Camera. LearnOpenGL.
+        https://learnopengl.com/Getting-started/Camera
+
+    Khronos Group. (n.d.-a). glClear [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glClear.xhtml
+
+    Khronos Group. (n.d.-b). glEnable [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glEnable.xhtml
+
+    Khronos Group. (n.d.-c). glViewport [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glViewport.xhtml
+
+    Microsoft. (n.d.). Directory.GetFiles method [API reference]. Microsoft Learn.
+        https://learn.microsoft.com/en-us/dotnet/api/system.io.directory.getfiles
+
+    OpenTK. (n.d.-a). Camera. OpenTK.
+        https://opentk.net/learn/chapter1/9-camera.html
+
+    OpenTK. (n.d.-b). Creating a window. OpenTK.
+        https://opentk.net/learn/chapter1/1-creating-a-window.html
+
+    Spherical coordinate system. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Spherical_coordinate_system
+
+    Torrens University Australia. (2025). GPR2 Balloon Hunt [Starter project, GPR202 Assessment 3]. Unpublished course material.
+*/

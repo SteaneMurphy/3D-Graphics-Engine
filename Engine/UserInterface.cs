@@ -142,3 +142,37 @@ public class UserInterface
         GL.DeleteBuffer(_vbo);
     }
 }
+
+/*
+    References
+
+    de Vries, J. (n.d.-a). Blending. LearnOpenGL.
+        https://learnopengl.com/Advanced-OpenGL/Blending
+
+    de Vries, J. (n.d.-b). Coordinate systems. LearnOpenGL.
+        https://learnopengl.com/Getting-started/Coordinate-Systems
+
+    de Vries, J. (n.d.-c). Transformations. LearnOpenGL.
+        https://learnopengl.com/Getting-started/Transformations
+
+    Khronos Group. (n.d.-a). glBlendFunc [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glBlendFunc.xhtml
+
+    Khronos Group. (n.d.-b). glClear [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glClear.xhtml
+
+    Khronos Group. (n.d.-c). glDrawArrays [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glDrawArrays.xhtml
+
+    Khronos Group. (n.d.-d). glEnable [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glEnable.xhtml
+
+    Microsoft. (n.d.). Directory.GetFiles method [API reference]. Microsoft Learn.
+        https://learn.microsoft.com/en-us/dotnet/api/system.io.directory.getfiles
+
+    OpenTK. (n.d.). Matrix4 [API reference]. OpenTK.
+        https://opentk.net/api/OpenTK.Mathematics.Matrix4.html
+
+    Orthographic projection. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Orthographic_projection
+*/

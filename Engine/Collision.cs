@@ -6,7 +6,7 @@ using OpenTK.Mathematics;
 */
 public static class Collision
 {
-    const float planeGroundClearance = 0f;          // distance from the plane's centre to its belly; raise if it sinks into hills before crashing
+    const float planeGroundClearance = 0f;          // distance from the plane's centre to its model, set to zero in testing
 
     /*
         True if the plane has hit the ground or left the map. Leaving the map counts as a
@@ -27,3 +27,15 @@ public static class Collision
         return planePosition.Y < groundHeight + planeGroundClearance;
     }
 }
+
+/*
+    References
+
+    Heightmap. (n.d.). In Wikipedia.
+        https://en.wikipedia.org/wiki/Heightmap
+
+    Paone, J. (2021). Height map. LearnOpenGL.
+        https://learnopengl.com/Guest-Articles/2021/Tessellation/Height-map
+
+    Torrens University Australia. (2025). GPR2 Balloon Hunt [Starter project, GPR202 Assessment 3]. Unpublished course material.
+*/

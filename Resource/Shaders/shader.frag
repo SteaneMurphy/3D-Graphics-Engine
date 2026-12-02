@@ -73,21 +73,39 @@ void main()
 /*
     References
 
+    Brown, C. W. (2015). Combining ambient, diffuse, and specular lighting. LearnWebGL.
+        https://learnwebgl.brown37.net/09_lights/lights_combined.html
+
     de Vries, J. (n.d.-a). Basic lighting. LearnOpenGL.
         https://learnopengl.com/Lighting/Basic-Lighting
 
-    de Vries, J. (n.d.-b). Light casters. LearnOpenGL.
+    de Vries, J. (n.d.-b). Gamma correction. LearnOpenGL.
+        https://learnopengl.com/Advanced-Lighting/Gamma-Correction
+
+    de Vries, J. (n.d.-c). Light casters. LearnOpenGL.
         https://learnopengl.com/Lighting/Light-casters
 
-    de Vries, J. (n.d.-c). Shaders. LearnOpenGL.
+    de Vries, J. (n.d.-d). Shaders. LearnOpenGL.
         https://learnopengl.com/Getting-started/Shaders
 
-    de Vries, J. (n.d.-d). Textures. LearnOpenGL.
+    de Vries, J. (n.d.-e). Textures. LearnOpenGL.
         https://learnopengl.com/Getting-started/Textures
 
-    Khronos Group. (n.d.-a). reflect [OpenGL 4 reference page].
+    Khronos Group. (n.d.-a). exp [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/exp.xhtml
+
+    Khronos Group. (n.d.-b). mix [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/mix.xhtml
+
+    Khronos Group. (n.d.-c). reflect [OpenGL 4 reference page].
         https://registry.khronos.org/OpenGL-Refpages/gl4/html/reflect.xhtml
 
-    Khronos Group. (n.d.-b). texture [OpenGL 4 reference page].
+    Khronos Group. (n.d.-d). texture [OpenGL 4 reference page].
         https://registry.khronos.org/OpenGL-Refpages/gl4/html/texture.xhtml
+
+    Microsoft. (n.d.). Fog formulas (Direct3D 9). Microsoft Learn.
+        https://learn.microsoft.com/en-us/windows/win32/direct3d9/fog-formulas
+
+    Nettle, P. (1999, August 23). Phong illumination explained. GameDev.net.
+        https://gamedev.net/tutorials/programming/graphics/phong-illumination-explained-r667
 */

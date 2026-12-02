@@ -92,9 +92,18 @@ public class BalloonState
         return false;
     }
 
+    /*
+        Adjust the height of the balloon once the terrain height changes
+    */
     public void FixBalloonHeight()
     {
         float groundHeight = Terrain.GetHeightMapAt((int)position.X, (int)position.Z);
         position = new Vector3(position.X, groundHeight + heightAboveGround, position.Z);
     }
 }
+
+/*
+    References
+
+    Torrens University Australia. (2025). GPR2 Balloon Hunt [Starter project, GPR202 Assessment 3]. Unpublished course material.
+*/

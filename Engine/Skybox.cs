@@ -104,10 +104,13 @@ public class Skybox
     de Vries, J. (n.d.). Cubemaps. LearnOpenGL.
         https://learnopengl.com/Advanced-OpenGL/Cubemaps
 
-    Khronos Group. (n.d.). glDepthFunc [OpenGL 4 reference page].
+    Khronos Group. (n.d.-a). glDepthFunc [OpenGL 4 reference page].
         https://registry.khronos.org/OpenGL-Refpages/gl4/html/glDepthFunc.xhtml
 
-    Rosebud AI. (2026). Rosebud AI [AI image generator]. Used to generate the desert skybox image.
+    Khronos Group. (n.d.-b). glEnable [OpenGL 4 reference page].
+        https://registry.khronos.org/OpenGL-Refpages/gl4/html/glEnable.xhtml
+
+    Rosebud AI. (2026). Rosebud AI [AI image generator]. Used to generate the skybox image.
         https://rosebud.ai
 
     Wisniowski, M. (2018). HDRI to CubeMap [Computer software].

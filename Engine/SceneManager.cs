@@ -64,3 +64,10 @@ public class SceneManager
         sceneRoot.childNodes.Clear();
     }
 }
+
+/*
+    References
+
+    Jonathan, S. (2021, September). Scene graph. LearnOpenGL.
+        https://learnopengl.com/Guest-Articles/2021/Scene/Scene-Graph
+*/

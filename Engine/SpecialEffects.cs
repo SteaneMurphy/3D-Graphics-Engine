@@ -28,3 +28,10 @@ public class SpecialEffects()
         }
     }
 }
+
+/*
+    References
+
+    Microsoft. (n.d.). Fog formulas (Direct3D 9). Microsoft Learn.
+        https://learn.microsoft.com/en-us/windows/win32/direct3d9/fog-formulas
+*/
