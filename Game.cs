@@ -25,6 +25,7 @@ public class Game : GameWindow
         "Resource/Skybox/back.jpg"
     };
     string winTexturePath = "Resource/Sprites/winImage.png";
+    string loseTexturePath = "Resource/Sprites/loseImage.png";
 
     // classes and objects
     private int[] viewport = new int[4];
@@ -51,11 +52,13 @@ public class Game : GameWindow
     Random random;
     List<ObjectNode> placedObjects = new List<ObjectNode>();
     // state
-    enum GameState { Playing, Paused, Won }
+    enum GameState { Playing, Won, Lose }
+    bool paused = false;
     GameState gameState;
 
     // ui
     Texture winTexture = null!;
+    Texture loseTexture = null!;
     int uiQuadVao;
     int uiQuadVbo;
 
@@ -70,6 +73,10 @@ public class Game : GameWindow
         "Barn", "BigBarn", "ChickenCoop", "Fence", "Fence2", "OpenBarn", "Silo",
         "Silo_House", "SmallBarn", "TowerWindmill", "WaterTower", "Well", "Windmill"
     };
+
+    // collision
+    const float planeGroundClearance = 0f;
+
     public int balloons_left = balloons_total;
     public List<BalloonState> m_balloons;
 
@@ -145,6 +152,7 @@ public class Game : GameWindow
         _ui = new ShaderPipeline(uiVertShaderPath, uiFragShaderPath);
         _ui.BuildShaders();
         winTexture = new Texture(winTexturePath);
+        loseTexture = new Texture(loseTexturePath);
 
         // start a new game
         SetupNewGame();
@@ -225,6 +233,16 @@ public class Game : GameWindow
                            imageWidth, imageHeight);
         }
 
+        if (gameState == GameState.Lose)
+        {
+            float imageWidth = 600f;
+            float imageHeight = 300f;
+            RenderImageUI(loseTexture,
+                          (ClientSize.X - imageWidth) / 2f,       // centred
+                          (ClientSize.Y - imageHeight) / 2f,
+                           imageWidth, imageHeight);
+        }
+
         // Finalise Frame
         this.Context.SwapBuffers();
         base.OnRenderFrame(args);
@@ -232,16 +250,6 @@ public class Game : GameWindow
 
     protected override void OnUpdateFrame(FrameEventArgs args)
     {
-        if (KeyboardState.IsKeyPressed(Keys.P))                         // toggle pause
-        {
-            gameState = (gameState == GameState.Paused) ? GameState.Playing : GameState.Paused;
-        }
-
-        if (gameState == GameState.Paused)
-        {
-            return;                                                     // skip plane and balloon movement
-        }
-
         Title = $"GPR2 Balloon Hunt!         Remaining: {balloons_left}         FPS: {1f / args.Time:0}";
 
         base.OnUpdateFrame(args);
@@ -253,7 +261,29 @@ public class Game : GameWindow
 
         float deltatime = (float)args.Time;
 
-        HandleInput(deltatime);
+        HandleInput(deltatime);                                         // Escape and camera work in every state
+
+        // End screens: the world stays frozen until R restarts
+        if (gameState == GameState.Won || gameState == GameState.Lose)
+        {
+            if (KeyboardState.IsKeyPressed(Keys.R))
+            {
+                SetupNewGame();
+                gameState = GameState.Playing;
+                paused = false;
+            }
+            return;
+        }
+
+        if (KeyboardState.IsKeyPressed(Keys.P))                         // toggle pause
+        {
+            paused = !paused;
+        }
+
+        if (paused)
+        {
+            return;                                                     // skip plane and balloon movement
+        }
 
         // Rotate & Move Plane
         plane.Fly(KeyboardState, deltatime);
@@ -302,14 +332,9 @@ public class Game : GameWindow
             }
         }
 
-        if (gameState == GameState.Won)
+        if (PlaneCollisionDetection())
         {
-            if (KeyboardState.IsKeyPressed(Keys.R))
-            {
-                SetupNewGame();
-                gameState = GameState.Playing;
-            }
-            return;
+            gameState = GameState.Lose;
         }
 
         if (KeyboardState.IsKeyPressed(Keys.T))
@@ -489,6 +514,21 @@ public class Game : GameWindow
         }
         cameraDistance -= mouse.ScrollDelta.Y;
         cameraDistance = Math.Clamp(cameraDistance, 5f, 40f);
+    }
+
+    private bool PlaneCollisionDetection()
+    {
+        int groundX = (int)plane.position.X;
+        int groundZ = (int)plane.position.Z;
+
+        bool outOfBounds = groundX < 0 || groundX >= Terrain.width || groundZ < 0 || groundZ >= Terrain.length;
+        if (outOfBounds)
+        {
+            return true;
+        }
+
+        float groundHeight = Terrain.GetHeightMapAt(groundX, groundZ);
+        return plane.position.Y < groundHeight + planeGroundClearance;
     }
 
     protected override void OnMouseMove(MouseMoveEventArgs e)

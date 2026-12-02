@@ -91,6 +91,7 @@ public class Terrain : GameObject
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapR, (int)TextureWrapMode.Repeat);
 
+        SmoothHeights(5);
     }
 
     // Sends heights[] to the GPU as the heightmap texture. Call once, after buildings have flattened the terrain.
@@ -226,6 +227,44 @@ public class Terrain : GameObject
                     int index = x + z * (int)width;
                     heights[index] += (target - heights[index]) * blend;
                 }
+            }
+        }
+    }
+
+    private static void SmoothHeights(int radius)
+    {
+        int mapWidth = (int)width;
+        int mapLength = (int)length;
+        float samplesPerPixel = 2 * radius + 1;
+        float[] rowBlurred = new float[heights.Length];
+
+        // Pass 1: average along each row (x direction)
+        for (int z = 0; z < mapLength; z++)
+        {
+            for (int x = 0; x < mapWidth; x++)
+            {
+                float total = 0f;
+                for (int offset = -radius; offset <= radius; offset++)
+                {
+                    int sampleX = Math.Clamp(x + offset, 0, mapWidth - 1);     // repeat the edge pixel, so the border gets smoothed too
+                    total += heights[sampleX + z * mapWidth];
+                }
+                rowBlurred[x + z * mapWidth] = total / samplesPerPixel;
+            }
+        }
+
+        // Pass 2: average the row-blurred heights along each column (z direction)
+        for (int z = 0; z < mapLength; z++)
+        {
+            for (int x = 0; x < mapWidth; x++)
+            {
+                float total = 0f;
+                for (int offset = -radius; offset <= radius; offset++)
+                {
+                    int sampleZ = Math.Clamp(z + offset, 0, mapLength - 1);
+                    total += rowBlurred[x + sampleZ * mapWidth];
+                }
+                heights[x + z * mapWidth] = total / samplesPerPixel;
             }
         }
     }
