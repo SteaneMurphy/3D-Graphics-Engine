@@ -58,4 +58,9 @@ public class SceneManager
 
         return copy;
     }
+
+    public void ClearScene()
+    {
+        sceneRoot.childNodes.Clear();
+    }
 }

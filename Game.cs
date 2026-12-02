@@ -1,26 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using OpenTK.Graphics.OpenGL4;
-using OpenTK;
+﻿using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
-using System.Diagnostics;
-using System.Reflection;
-using StbImageSharp;
-using System.Reflection.Metadata;
-using System.IO;
 using OpenTK.Windowing.GraphicsLibraryFramework;
-using OpenTK.Input;
-using static System.Net.Mime.MediaTypeNames;
-using OpenTK.Windowing.Common.Input;
-using System.Text.RegularExpressions;
-using System.ComponentModel;
-using Assimp;
-using OpenTK.Compute.OpenCL;
 
 public class Game : GameWindow
 {
@@ -31,6 +13,8 @@ public class Game : GameWindow
     string skyboxFragShaderPath = "Resource/Shaders/skybox.frag";
     string terrainVertShaderPath = "Resource/Shaders/terrain.vert";
     string terrainFragShaderPath = "Resource/Shaders/shader.frag";                  // terrain shares the standard fragment shader (lighting + texture)
+    string uiVertShaderPath = "Resource/Shaders/ui.vert";
+    string uiFragShaderPath = "Resource/Shaders/ui.frag";
     string[] skyboxPaths =                                          // cubemap faces in OpenGL order: +X, -X, +Y, -Y, +Z, -Z
     {
         "Resource/Skybox/right.jpg",
@@ -40,11 +24,13 @@ public class Game : GameWindow
         "Resource/Skybox/front.jpg",
         "Resource/Skybox/back.jpg"
     };
+    string winTexturePath = "Resource/Sprites/winImage.png";
 
     // classes and objects
     private int[] viewport = new int[4];
     ShaderPipeline _standard = null!;
     ShaderPipeline _current = null!;
+    ShaderPipeline _ui = null!;
     MaterialPart[] materialData = null!;
     Dictionary<string, Texture> textures;
     Dictionary<string, ObjectNode> models;
@@ -62,9 +48,16 @@ public class Game : GameWindow
     Terrain terrain;
     Plane plane;
     SpecialEffects specialEffects = new SpecialEffects();
-    PostProcessor postProcessor = null!;
     Random random;
     List<ObjectNode> placedObjects = new List<ObjectNode>();
+    // state
+    enum GameState { Playing, Paused, Won }
+    GameState gameState;
+
+    // ui
+    Texture winTexture = null!;
+    int uiQuadVao;
+    int uiQuadVbo;
 
     // camera settings
     float cameraDistance = 11.0f;
@@ -87,6 +80,9 @@ public class Game : GameWindow
 
     protected override void OnLoad()
     {
+        // set state
+        gameState = GameState.Playing;
+
         // WSL TESTING FIX - CURSOR ISSUES - DELETE BEFORE BUILD
         if (OperatingSystem.IsWindows()) CursorState = CursorState.Grabbed;    // WSLg can't lock the pointer, so only grab on Windows
 
@@ -96,9 +92,6 @@ public class Game : GameWindow
         // OpenGL Setup
         GL.Enable(EnableCap.DepthTest);
         GL.ClearColor(new Color4(0.3f, 0.4f, 0.5f, 1f));
-
-        // post-processing: effects in Resource/Shaders/PostProcess, P turns it on/off
-        postProcessor = new PostProcessor("Resource/Shaders/PostProcess", "Resource/Shaders/fullscreen.vert", ClientSize.X, ClientSize.Y);
 
         // Report which GPU/driver is rendering (helps diagnose software rendering, e.g. under WSL)
         Console.WriteLine($"OpenGL: {GL.GetString(StringName.Version)} | Renderer: {GL.GetString(StringName.Renderer)} | Vendor: {GL.GetString(StringName.Vendor)}");
@@ -148,16 +141,30 @@ public class Game : GameWindow
         _standard.BuildShaders();
         _current = _standard;
 
+        // ui
+        _ui = new ShaderPipeline(uiVertShaderPath, uiFragShaderPath);
+        _ui.BuildShaders();
+        winTexture = new Texture(winTexturePath);
+
         // start a new game
         SetupNewGame();
-        terrain.UploadHeightMap(); 
+        terrain.UploadHeightMap();
+
+        float[] quadCorners = { 0f, 0f,   1f, 0f,   0f, 1f,   1f, 1f };    // triangle strip: bottom-left, bottom-right, top-left, top-right
+        uiQuadVao = GL.GenVertexArray();
+        GL.BindVertexArray(uiQuadVao);
+        uiQuadVbo = GL.GenBuffer();
+        GL.BindBuffer(BufferTarget.ArrayBuffer, uiQuadVbo);
+        GL.BufferData(BufferTarget.ArrayBuffer, quadCorners.Length * sizeof(float), quadCorners, BufferUsageHint.StaticDraw);
+        GL.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);
+        GL.EnableVertexAttribArray(0);
+        GL.BindVertexArray(0);
 
         base.OnLoad();
     }
 
     protected override void OnRenderFrame(FrameEventArgs args)
     {
-        postProcessor.Begin();                                                              // scene goes off-screen when an effect is on
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
         // update the uniform color
@@ -173,12 +180,6 @@ public class Game : GameWindow
         Matrix4 view = Matrix4.LookAt(eyePos, plane.GetPosition(), new Vector3(0f, 1f, 0f));
 
         Matrix4 proj = camera.GetProjectionMatrix();
-
-        postProcessor.SetCamera(view, proj, eyePos);                                        // for depth-based effects
-        postProcessor.Focus = plane.position;
-        postProcessor.Params = new Vector4(MathHelper.DegreesToRadians(plane.Roll),     // x: bank
-                                           MathHelper.DegreesToRadians(plane.Pitch),    // y: nose up/down
-                                           0f, 0f);
 
         _current.UseShader();
 
@@ -211,11 +212,18 @@ public class Game : GameWindow
         // Skybox last: it only fills pixels nothing else has drawn to (depth test Lequal at the far plane)
         skybox.DrawSkyBox(view, proj);
 
-        // Post-processing passes draw the final image to the screen
-        postProcessor.End((float)timeValue);
-
         // UI
         DrawUI((float)timeValue);
+        
+        if (gameState == GameState.Won)
+        {
+            float imageWidth = 600f;
+            float imageHeight = 300f;
+            RenderImageUI(winTexture,
+                          (ClientSize.X - imageWidth) / 2f,       // centred
+                          (ClientSize.Y - imageHeight) / 2f,
+                           imageWidth, imageHeight);
+        }
 
         // Finalise Frame
         this.Context.SwapBuffers();
@@ -224,6 +232,16 @@ public class Game : GameWindow
 
     protected override void OnUpdateFrame(FrameEventArgs args)
     {
+        if (KeyboardState.IsKeyPressed(Keys.P))                         // toggle pause
+        {
+            gameState = (gameState == GameState.Paused) ? GameState.Playing : GameState.Paused;
+        }
+
+        if (gameState == GameState.Paused)
+        {
+            return;                                                     // skip plane and balloon movement
+        }
+
         Title = $"GPR2 Balloon Hunt!         Remaining: {balloons_left}         FPS: {1f / args.Time:0}";
 
         base.OnUpdateFrame(args);
@@ -263,11 +281,6 @@ public class Game : GameWindow
             specialEffects.ChangeFogEffect();
         }
 
-        if (KeyboardState.IsKeyPressed(Keys.P))
-        {
-            postProcessor.Toggle();
-        }
-
         float heightChange = 0f;
         if (KeyboardState.IsKeyDown(Keys.Equal)) heightChange = 300f * deltatime;
         if (KeyboardState.IsKeyDown(Keys.Minus)) heightChange = -300f * deltatime;
@@ -288,6 +301,26 @@ public class Game : GameWindow
                 if (!balloon.collected) balloon.FixBalloonHeight();
             }
         }
+
+        if (gameState == GameState.Won)
+        {
+            if (KeyboardState.IsKeyPressed(Keys.R))
+            {
+                SetupNewGame();
+                gameState = GameState.Playing;
+            }
+            return;
+        }
+
+        if (KeyboardState.IsKeyPressed(Keys.T))
+        {
+            gameState = GameState.Won;
+        }
+
+        if (balloons_left == 0)
+        {
+            gameState = GameState.Won;
+        }
     }
 
     protected override void OnResize(ResizeEventArgs e)
@@ -297,7 +330,6 @@ public class Game : GameWindow
         GL.Viewport(0, 0, e.Width, e.Height);
         viewport[2] = e.Width;
         viewport[3] = e.Height;
-        postProcessor?.Resize(e.Width, e.Height);                                           // ?. because resize can fire before OnLoad
 
         projection = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(70f), ClientSize.X / (float)ClientSize.Y, 0.1f, 100f);
     }
@@ -308,7 +340,10 @@ public class Game : GameWindow
 
         _standard.DeleteShader();
         terrain.Cleanup();
-        postProcessor.Cleanup();
+        _ui.DeleteShader();
+        winTexture.Cleanup();
+        GL.DeleteVertexArray(uiQuadVao);
+        GL.DeleteBuffer(uiQuadVbo);
 
         foreach (Texture texture in textures.Values)
         {
@@ -325,6 +360,11 @@ public class Game : GameWindow
 
     private void SetupNewGame()
     {
+        sceneManager.ClearScene();
+        placedObjects.Clear();
+
+        balloons_left = balloons_total;
+
         balloons_left = balloons_total;
         m_balloons = new List<BalloonState>();
         for (int i = 0; i < balloons_left; i++)
@@ -400,6 +440,30 @@ public class Game : GameWindow
             models["balloon"].RenderNode(textures, _current, hudMatrix);
             iconIndex++;
         }
+    }
+
+    private void RenderImageUI(Texture image, float leftPixels, float bottomPixels, float widthPixels, float heightPixels)
+    {
+        Matrix4 uiProjection = Matrix4.CreateOrthographicOffCenter(0, ClientSize.X, 0, ClientSize.Y, -1f, 1f);
+        Matrix4 placement = Matrix4.CreateScale(widthPixels, heightPixels, 1f)
+                        * Matrix4.CreateTranslation(leftPixels, bottomPixels, 0f);
+
+        GL.Disable(EnableCap.DepthTest);                                        // always on top
+        GL.Enable(EnableCap.Blend);
+        GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha); // transparent parts of the png show the scene
+
+        _ui.UseShader();
+        _ui.SetMatrix4("projection", uiProjection);
+        _ui.SetMatrix4("model", placement);
+        _ui.SetInt("image", 0);
+        image.UseTexture();                                                     // binds to texture unit 0
+
+        GL.BindVertexArray(uiQuadVao);
+        GL.DrawArrays(PrimitiveType.TriangleStrip, 0, 4);
+        GL.BindVertexArray(0);
+
+        GL.Disable(EnableCap.Blend);
+        GL.Enable(EnableCap.DepthTest);
     }
 
     private bool firstMove = true;

@@ -156,13 +156,6 @@ public class ShaderPipeline
         GL.Uniform3(location, vector);
     }
 
-    // Sends a vec4 uniform (e.g. the post-process iParams) to the shader program.
-    public void SetVector4(string name, Vector4 vector)
-    {
-        int location = GetUniformLocation(name);
-        GL.Uniform4(location, vector);
-    }
-
     // Sends a bool uniform (e.g. useTexture). GLSL bools are set as ints, so true = 1, false = 0.
     public void SetBool(string name, bool value)
     {
