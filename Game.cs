@@ -20,12 +20,12 @@ public class Game : GameWindow
     string spritesFolder = "Resource/Sprites";
     string[] skyboxPaths =                                          // cubemap faces in OpenGL order: +X, -X, +Y, -Y, +Z, -Z
     {
-        "Resource/Skybox/right.jpg",
-        "Resource/Skybox/left.jpg",
-        "Resource/Skybox/top.jpg",
-        "Resource/Skybox/bottom.jpg",
-        "Resource/Skybox/front.jpg",
-        "Resource/Skybox/back.jpg"
+        "Resource/Skybox/right.png",
+        "Resource/Skybox/left.png",
+        "Resource/Skybox/top.png",
+        "Resource/Skybox/bottom.png",
+        "Resource/Skybox/front.png",
+        "Resource/Skybox/back.png"
     };
 
     // classes and objects
@@ -67,9 +67,6 @@ public class Game : GameWindow
         "Barn", "BigBarn", "ChickenCoop", "Fence", "Fence2", "OpenBarn", "Silo",
         "Silo_House", "SmallBarn", "TowerWindmill", "WaterTower", "Well", "Windmill"
     };
-
-    // collision
-    const float planeGroundClearance = 0f;
 
     public int balloons_left = balloons_total;
     public List<BalloonState> m_balloons;
@@ -293,7 +290,7 @@ public class Game : GameWindow
             }
         }
 
-        if (PlaneCollisionDetection())
+        if (Collision.PlaneHitGround(plane.position))
         {
             gameState = GameState.Lose;
         }
@@ -408,21 +405,6 @@ public class Game : GameWindow
         }
         cameraDistance -= mouse.ScrollDelta.Y;
         cameraDistance = Math.Clamp(cameraDistance, 5f, 40f);
-    }
-
-    private bool PlaneCollisionDetection()
-    {
-        int groundX = (int)plane.position.X;
-        int groundZ = (int)plane.position.Z;
-
-        bool outOfBounds = groundX < 0 || groundX >= Terrain.width || groundZ < 0 || groundZ >= Terrain.length;
-        if (outOfBounds)
-        {
-            return true;
-        }
-
-        float groundHeight = Terrain.GetHeightMapAt(groundX, groundZ);
-        return plane.position.Y < groundHeight + planeGroundClearance;
     }
 
     protected override void OnMouseMove(MouseMoveEventArgs e)
