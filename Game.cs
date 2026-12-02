@@ -364,9 +364,9 @@ public class Game : GameWindow
 
     private void DrawUI(float totalTime)
     {
-        const float iconSpacingPixels = 60f;
+        const float iconSpacingPixels = 50f;
         const float marginPixels = 50f;
-        const float balloonScale = 20f;
+        const float balloonScale = 3f;
         const float spinSpeedDegrees = 90f;
 
         GL.Clear(ClearBufferMask.DepthBufferBit);
@@ -374,7 +374,7 @@ public class Game : GameWindow
 
         int screenWidth = ClientSize.X;
         int screenHeight = ClientSize.Y;
-        Matrix4 uiProjection = Matrix4.CreateOrthographicOffCenter(0, screenWidth, 0, screenHeight, -1000f, 1000f);
+        Matrix4 uiProjection = Matrix4.CreateOrthographicOffCenter(0, screenWidth, 0, screenHeight + 10f, -1000f, 1000f);
 
         _current.UseShader();
         _current.SetMatrix4("view", Matrix4.Identity);
